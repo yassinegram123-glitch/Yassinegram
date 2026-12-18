@@ -17,6 +17,7 @@ Future<void> main() async {
     ),
   );
   runApp(const MyApp());
+}
   Future<void> pickProfilePhoto() async {
   final picked = await ImagePicker().pickImage(
     source: ImageSource.gallery,
