@@ -66,8 +66,6 @@ class _HomeShellState extends State<HomeShell> {
         selectedItemColor: Colors.purpleAccent,
         unselectedItemColor: Colors.white70,
         type: BottomNavigationBarType.fixed,
-        showSelectedLabels: true,
-        showUnselectedLabels: true,
         currentIndex: index,
         onTap: (i) => setState(() => index = i),
         items: [
@@ -93,14 +91,95 @@ class _HomeShellState extends State<HomeShell> {
   }
 }
 
-class SearchPage extends StatelessWidget {
+class SearchPage extends StatefulWidget {
   const SearchPage({super.key});
+  @override
+  State<SearchPage> createState() => _SearchPageState();
+}
+
+class _SearchPageState extends State<SearchPage> {
+  String query = '';
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.black,
       appBar: AppBar(backgroundColor: Colors.black, foregroundColor: Colors.white, title: const Text('البحث')),
-      body: const Center(child: Text('قريبا: البحث على المستخدمين', style: TextStyle(color: Colors.white, fontSize: 18))),
+      body: Column(children: [
+        Padding(
+          padding: const EdgeInsets.all(16),
+          child: TextField(
+            style: const TextStyle(color: Colors.white),
+            onChanged: (v) => setState(() => query = v.trim().toLowerCase()),
+            decoration: InputDecoration(
+              hintText: 'قلب على اسم مستخدم...',
+              hintStyle: const TextStyle(color: Colors.grey),
+              prefixIcon: const Icon(Icons.search, color: Colors.grey),
+              filled: true,
+              fillColor: Colors.grey[900],
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+            ),
+          ),
+        ),
+        Expanded(child: StreamBuilder<QuerySnapshot>(
+          stream: FirebaseFirestore.instance.collection('users').snapshots(),
+          builder: (context, snap) {
+            if (!snap.hasData) return const Center(child: CircularProgressIndicator(color: Colors.white));
+            final myUid = FirebaseAuth.instance.currentUser!.uid;
+            final users = snap.data!.docs.where((doc) {
+              final data = doc.data() as Map<String, dynamic>;
+              final username = (data['username'] as String? ?? '').toLowerCase();
+              return doc.id != myUid && username.isNotEmpty && (query.isEmpty || username.contains(query));
+            }).toList();
+            if (users.isEmpty) {
+              return const Center(child: Text('ما لقينا حتى مستخدم', style: TextStyle(color: Colors.grey, fontSize: 16)));
+            }
+            return ListView.builder(
+              itemCount: users.length,
+              itemBuilder: (context, i) {
+                final data = users[i].data() as Map<String, dynamic>;
+                final username = data['username'] as String? ?? '';
+                final photo = data['photo'] as String?;
+                return ListTile(
+                  leading: CircleAvatar(radius: 24, backgroundColor: Colors.purple,
+                    backgroundImage: photo == null ? null : MemoryImage(base64Decode(photo)),
+                    child: photo == null ? const Icon(Icons.person, color: Colors.white) : null),
+                  title: Text('@$username', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                  onTap: () => Navigator.push(context, MaterialPageRoute(
+                    builder: (_) => UserProfilePage(username: username, photo: photo))),
+                );
+              },
+            );
+          },
+        )),
+      ]),
+    );
+  }
+}
+
+class UserProfilePage extends StatelessWidget {
+  final String username;
+  final String? photo;
+  const UserProfilePage({super.key, required this.username, this.photo});
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.black,
+      appBar: AppBar(backgroundColor: Colors.black, foregroundColor: Colors.white, title: Text('@$username')),
+      body: Column(children: [
+        const SizedBox(height: 24),
+        CircleAvatar(radius: 45, backgroundColor: Colors.purple,
+          backgroundImage: photo == null ? null : MemoryImage(base64Decode(photo!)),
+          child: photo == null ? const Icon(Icons.person, color: Colors.white, size: 45) : null),
+        const SizedBox(height: 12),
+        Text('@$username', style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 24),
+        const Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+          Column(children: [Text('0', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)), Text('Reels', style: TextStyle(color: Colors.grey))]),
+          Column(children: [Text('0', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)), Text('Followers', style: TextStyle(color: Colors.grey))]),
+          Column(children: [Text('0', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)), Text('Following', style: TextStyle(color: Colors.grey))]),
+        ]),
+      ]),
     );
   }
 }
