@@ -34,7 +34,7 @@ Future<void> main() async {
       .doc(user.uid)
       .set({'photo': base64Encode(bytes)}, SetOptions(merge: true));
   }
-}
+
 
 class MyApp extends StatelessWidget {
   const MyApp({super.key});
