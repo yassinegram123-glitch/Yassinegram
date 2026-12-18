@@ -46,6 +46,77 @@ class MyApp extends StatelessWidget {
   }
 }
 
+class HomeShell extends StatefulWidget {
+  const HomeShell({super.key});
+  @override
+  State<HomeShell> createState() => _HomeShellState();
+}
+
+class _HomeShellState extends State<HomeShell> {
+  int index = 0;
+  final pages = const [ReelsPage(), SearchPage(), PublishPage(), MyProfilePage()];
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.black,
+      body: IndexedStack(index: index, children: pages),
+      bottomNavigationBar: BottomNavigationBar(
+        backgroundColor: Colors.black,
+        selectedItemColor: Colors.purpleAccent,
+        unselectedItemColor: Colors.white70,
+        type: BottomNavigationBarType.fixed,
+        showSelectedLabels: true,
+        showUnselectedLabels: true,
+        currentIndex: index,
+        onTap: (i) => setState(() => index = i),
+        items: [
+          const BottomNavigationBarItem(icon: Icon(Icons.home), label: 'الرئيسية'),
+          const BottomNavigationBarItem(icon: Icon(Icons.search), label: 'البحث'),
+          const BottomNavigationBarItem(icon: Icon(Icons.add_box_outlined), label: 'النشر'),
+          BottomNavigationBarItem(
+            icon: StreamBuilder<DocumentSnapshot>(
+              stream: FirebaseFirestore.instance.collection('users').doc(FirebaseAuth.instance.currentUser!.uid).snapshots(),
+              builder: (context, snap) {
+                final data = snap.data?.data() as Map<String, dynamic>?;
+                final photo = data?['photo'] as String?;
+                return CircleAvatar(radius: 13, backgroundColor: Colors.purple,
+                  backgroundImage: photo == null ? null : MemoryImage(base64Decode(photo)),
+                  child: photo == null ? const Icon(Icons.person, color: Colors.white, size: 16) : null);
+              },
+            ),
+            label: 'البروفيل',
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class SearchPage extends StatelessWidget {
+  const SearchPage({super.key});
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.black,
+      appBar: AppBar(backgroundColor: Colors.black, foregroundColor: Colors.white, title: const Text('البحث')),
+      body: const Center(child: Text('قريبا: البحث على المستخدمين', style: TextStyle(color: Colors.white, fontSize: 18))),
+    );
+  }
+}
+
+class PublishPage extends StatelessWidget {
+  const PublishPage({super.key});
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.black,
+      appBar: AppBar(backgroundColor: Colors.black, foregroundColor: Colors.white, title: const Text('نشر ريل')),
+      body: const Center(child: Text('قريبا: اختار فيديو من هاتفك وانشرو', style: TextStyle(color: Colors.white, fontSize: 18))),
+    );
+  }
+}
+
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
   @override
@@ -189,26 +260,19 @@ class ReelsPage extends StatelessWidget {
       body: Stack(children: [
         PageView.builder(scrollDirection: Axis.vertical, itemCount: reels.length,
           itemBuilder: (context, i) => VideoReel(reel: reels[i])),
-        Positioned(top: 40, right: 16, child: IconButton(
-          icon: const Icon(Icons.settings, color: Colors.white, size: 28),
-          onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const MyProfilePage())),
-        )),
         Positioned(top: 52, left: 16, child: StreamBuilder<DocumentSnapshot>(
           stream: FirebaseFirestore.instance.collection('users').doc(FirebaseAuth.instance.currentUser!.uid).snapshots(),
           builder: (context, snap) {
             final data = snap.data?.data() as Map<String, dynamic>?;
             final username = data?['username'] as String? ?? '';
             final photo = data?['photo'] as String?;
-            return GestureDetector(
-              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const MyProfilePage())),
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                CircleAvatar(radius: 18, backgroundColor: Colors.white24,
-                  backgroundImage: photo == null ? null : MemoryImage(base64Decode(photo)),
-                  child: photo == null ? const Icon(Icons.person, color: Colors.white, size: 20) : null),
-                const SizedBox(width: 8),
-                Text('@$username', style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
-              ]),
-            );
+            return Row(mainAxisSize: MainAxisSize.min, children: [
+              CircleAvatar(radius: 18, backgroundColor: Colors.white24,
+                backgroundImage: photo == null ? null : MemoryImage(base64Decode(photo)),
+                child: photo == null ? const Icon(Icons.person, color: Colors.white, size: 20) : null),
+              const SizedBox(width: 8),
+              Text('@$username', style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
+            ]);
           },
         )),
       ]),
@@ -342,7 +406,6 @@ class MyProfilePage extends StatelessWidget {
       ),
     );
     if (yes != true) return;
-    Navigator.of(context).popUntil((route) => route.isFirst);
     await FirebaseAuth.instance.signOut();
   }
 
@@ -405,7 +468,7 @@ class UsernameGate extends StatelessWidget {
         final data = snap.data!.data() as Map<String, dynamic>?;
         final username = data?['username'] as String?;
         if (username == null || username.isEmpty) return const UsernameSetupPage();
-        return const ReelsPage();
+        return const HomeShell();
       },
     );
   }
