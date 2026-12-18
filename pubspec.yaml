@@ -14,3 +14,5 @@ dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - VID_20261120_152857_988.mp4
