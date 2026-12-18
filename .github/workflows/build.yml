@@ -22,6 +22,7 @@ jobs:
       - run: cp /tmp/pubspec.yaml pubspec.yaml
       - run: sed -i 's/2.3.20/2.1.0/g' android/settings.gradle.kts
       - run: flutter pub get
+      - run: dart run flutter_launcher_icons
       - run: flutter build apk --release
       - uses: actions/upload-artifact@v4
         with:
