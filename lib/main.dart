@@ -100,11 +100,22 @@ class _VideoReelState extends State<VideoReel> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(widget.reel.user,
+                          GestureDetector(
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => ProfilePage(
+                    user: widget.reel.user,
+                    caption: widget.reel.caption,
+                  ),
+                ),
+              ),
+              child: Text(widget.reel.user,
                   style: const TextStyle(
                       color: Colors.white,
                       fontSize: 20,
                       fontWeight: FontWeight.bold)),
+            ),
               const SizedBox(height: 6),
               Text(widget.reel.caption,
                   style: const TextStyle(color: Colors.white, fontSize: 15)),
@@ -129,6 +140,63 @@ class _VideoReelState extends State<VideoReel> {
           ),
         ),
       ],
+    );
+  }
+}
+class ProfilePage extends StatelessWidget {
+  final String user;
+  final String caption;
+  const ProfilePage({super.key, required this.user, required this.caption});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.black,
+      appBar: AppBar(
+        backgroundColor: Colors.black,
+        foregroundColor: Colors.white,
+        title: Text(user),
+      ),
+      body: Column(
+        children: [
+          const SizedBox(height: 24),
+          CircleAvatar(
+            radius: 45,
+            backgroundColor: Colors.purple,
+            child: Text(user[0],
+                style: const TextStyle(color: Colors.white, fontSize: 36)),
+          ),
+          const SizedBox(height: 12),
+          Text(user,
+              style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 22,
+                  fontWeight: FontWeight.bold)),
+          Text('@${user.toLowerCase()}',
+              style: const TextStyle(color: Colors.grey, fontSize: 16)),
+          const SizedBox(height: 12),
+          Text(caption,
+              style: const TextStyle(color: Colors.white, fontSize: 16)),
+          const SizedBox(height: 24),
+          const Row(
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            children: [
+              Column(children: [
+                Text('1', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
+                Text('Reels', style: TextStyle(color: Colors.grey)),
+              ]),
+              Column(children: [
+                Text('0', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
+                Text('Followers', style: TextStyle(color: Colors.grey)),
+              ]),
+              Column(children: [
+                Text('0', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
+                Text('Following', style: TextStyle(color: Colors.grey)),
+              ]),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }
