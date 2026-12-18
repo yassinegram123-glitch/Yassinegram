@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:video_player/video_player.dart';
 
 void main() => runApp(const MyApp());
 
@@ -8,7 +9,6 @@ class MyApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
-      title: 'YassineGram',
       theme: ThemeData.dark(),
       home: const Home(),
     );
@@ -25,12 +25,14 @@ class _HomeState extends State<Home> {
   int page = 0;
   int likes = 0;
   bool liked = false;
+
   final reels = [
-    ['Yassine', 'أول ريل ديالي', Colors.purple],
-    ['Sara', 'مرحبا بكم في YassineGram', Colors.pink],
-    ['Omar', 'تطبيق مغربي جديد', Colors.orange],
-    ['Yassine', 'الريل الثاني ديالي', Colors.green],
+    ['Yassine', 'أول ريل ديالي', 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4'],
+    ['Sara', 'مرحبا بكم في YassineGram', 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4'],
+    ['Omar', 'تطبيق مغربي جديد', 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4'],
+    ['Yassine', 'الريل الثاني ديالي', 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerJoyrides.mp4'],
   ];
+
   final chats = ['Sara', 'Omar', 'Khadija', 'Mehdi'];
 
   @override
@@ -40,27 +42,38 @@ class _HomeState extends State<Home> {
       body = PageView.builder(
         scrollDirection: Axis.vertical,
         itemCount: reels.length,
-        itemBuilder: (c, i) => Container(
-decoration: BoxDecoration(
-  image: DecorationImage(
-    image: NetworkImage('https://picsum.photos/seed/yassine$i/600/900'),
-    fit: BoxFit.cover,
-  ),
-),
-          child: Center(child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const Icon(Icons.play_circle, size: 90),
-              Text('@${reels[i][0]}', style: const TextStyle(fontSize: 28, fontWeight: FontWeight.bold)),
-              Text('${reels[i][1]}', style: const TextStyle(fontSize: 20)),
-              const SizedBox(height: 20),
-              IconButton(
-                icon: Icon(Icons.favorite, size: 40, color: liked ? Colors.red : Colors.white),
-                onPressed: () => setState(() { liked = !liked; likes += liked ? 1 : -1; }),
+        itemBuilder: (c, i) => Stack(
+          fit: StackFit.expand,
+          children: [
+            VideoReel(url: reels[i][2]),
+            Positioned(
+              left: 16,
+              bottom: 30,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('@${reels[i][0]}', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
+                  Text(reels[i][1], style: const TextStyle(fontSize: 16)),
+                ],
               ),
-              Text('$likes likes'),
-            ],
-          )),
+            ),
+            Positioned(
+              right: 12,
+              bottom: 30,
+              child: Column(
+                children: [
+                  IconButton(
+                    icon: Icon(Icons.favorite, size: 40, color: liked ? Colors.red : Colors.white),
+                    onPressed: () => setState(() {
+                      liked = !liked;
+                      likes += liked ? 1 : -1;
+                    }),
+                  ),
+                  Text('$likes likes'),
+                ],
+              ),
+            ),
+          ],
         ),
       );
     } else if (page == 1) {
@@ -69,73 +82,83 @@ decoration: BoxDecoration(
         itemBuilder: (c, i) => ListTile(
           leading: CircleAvatar(child: Text(chats[i][0])),
           title: Text(chats[i]),
-          subtitle: const Text('سلام، شنو خبارك؟'),
-          onTap: () => Navigator.push(c, MaterialPageRoute(builder: (_) => Chat(name: chats[i]))),
+          subtitle: const Text('سلام! كيف داير؟'),
         ),
       );
     } else {
-      body = Center(child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          const CircleAvatar(radius: 50, backgroundColor: Colors.purple, child: Text('Y', style: TextStyle(fontSize: 40))),
-          const SizedBox(height: 16),
-          const Text('Yassine', style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold)),
-          const Text('@yassine • صاحب YassineGram'),
-          const SizedBox(height: 20),
-          Text('الريلات: 2    المتابعين: 100    اللايكات: $likes', style: const TextStyle(fontSize: 18)),
-        ],
-      ));
+      body = const Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            CircleAvatar(radius: 50, child: Icon(Icons.person, size: 50)),
+            SizedBox(height: 16),
+            Text('@Yassine', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
+            Text('صانع YassineGram'),
+          ],
+        ),
+      );
     }
+
     return Scaffold(
       appBar: AppBar(title: const Text('YassineGram')),
       body: body,
-      bottomNavigationBar: BottomNavigationBar(
-        currentIndex: page,
-        onTap: (i) => setState(() => page = i),
-        items: const [
-          BottomNavigationBarItem(icon: Icon(Icons.video_library), label: 'Reels'),
-          BottomNavigationBarItem(icon: Icon(Icons.chat), label: 'Chats'),
-          BottomNavigationBarItem(icon: Icon(Icons.person), label: 'Profile'),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: page,
+        onDestinationSelected: (i) => setState(() => page = i),
+        destinations: const [
+          NavigationDestination(icon: Icon(Icons.play_circle), label: 'Reels'),
+          NavigationDestination(icon: Icon(Icons.chat), label: 'Chats'),
+          NavigationDestination(icon: Icon(Icons.person), label: 'Profile'),
         ],
       ),
     );
   }
 }
 
-class Chat extends StatefulWidget {
-  final String name;
-  const Chat({super.key, required this.name});
+class VideoReel extends StatefulWidget {
+  final String url;
+  const VideoReel({super.key, required this.url});
   @override
-  State<Chat> createState() => _ChatState();
+  State<VideoReel> createState() => _VideoReelState();
 }
 
-class _ChatState extends State<Chat> {
-  final msgs = ['سلام ياسين', 'مرحبا، هادا التطبيق ديالي'];
-  final ctrl = TextEditingController();
+class _VideoReelState extends State<VideoReel> {
+  late VideoPlayerController controller;
+
+  @override
+  void initState() {
+    super.initState();
+    controller = VideoPlayerController.networkUrl(Uri.parse(widget.url))
+      ..initialize().then((_) {
+        controller.setLooping(true);
+        controller.play();
+        if (mounted) setState(() {});
+      });
+  }
+
+  @override
+  void dispose() {
+    controller.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: Text(widget.name)),
-      body: Column(children: [
-        Expanded(child: ListView.builder(
-          itemCount: msgs.length,
-          itemBuilder: (c, i) => Align(
-            alignment: i.isEven ? Alignment.centerLeft : Alignment.centerRight,
-            child: Container(
-              margin: const EdgeInsets.all(8),
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(color: i.isEven ? Colors.grey[800] : Colors.purple, borderRadius: BorderRadius.circular(16)),
-              child: Text(msgs[i]),
-            ),
-          ),
-        )),
-        Row(children: [
-          Expanded(child: TextField(controller: ctrl, decoration: const InputDecoration(hintText: 'كتب رسالة...'))),
-          IconButton(icon: const Icon(Icons.send), onPressed: () {
-            if (ctrl.text.isNotEmpty) setState(() { msgs.add(ctrl.text); ctrl.clear(); });
-          }),
-        ]),
-      ]),
+    if (!controller.value.isInitialized) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    return GestureDetector(
+      onTap: () => setState(() {
+        controller.value.isPlaying ? controller.pause() : controller.play();
+      }),
+      child: FittedBox(
+        fit: BoxFit.cover,
+        child: SizedBox(
+          width: controller.value.size.width,
+          height: controller.value.size.height,
+          child: VideoPlayer(controller),
+        ),
+      ),
     );
   }
 }
