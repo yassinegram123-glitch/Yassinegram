@@ -19,7 +19,7 @@ dev_dependencies:
 
 flutter_launcher_icons:
   android: true
-  ios: true
+  ios: false
   image_path: "IMG-20261218-WA1419.jpg"
 
 flutter:
