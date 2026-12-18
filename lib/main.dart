@@ -3,7 +3,8 @@ import 'package:video_player/video_player.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-
+import 'dart:convert';
+import 'package:image_picker/image_picker.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp(
@@ -16,6 +17,22 @@ Future<void> main() async {
     ),
   );
   runApp(const MyApp());
+  Future<void> pickProfilePhoto() async {
+  final picked = await ImagePicker().pickImage(
+    source: ImageSource.gallery,
+    maxWidth: 256,
+    maxHeight: 256,
+    imageQuality: 70,
+  );
+  if (picked == null) return;
+  final user = FirebaseAuth.instance.currentUser;
+  if (user == null) return;
+  final bytes = await picked.readAsBytes();
+  await FirebaseFirestore.instance
+      .collection('users')
+      .doc(user.uid)
+      .set({'photo': base64Encode(bytes)}, SetOptions(merge: true));
+  }
 }
 
 class MyApp extends StatelessWidget {
@@ -255,11 +272,31 @@ class ReelsPage extends StatelessWidget {
               builder: (context, snap) {
                 final data = snap.data?.data() as Map<String, dynamic>?;
                 final username = data?['username'] as String? ?? '';
-                return Text('@$username',
-                    style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold));
+                final photo = data?['photo'] as String?;
+                return GestureDetector(
+  onTap: pickProfilePhoto,
+  child: Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      CircleAvatar(
+        radius: 18,
+        backgroundColor: Colors.white24,
+        backgroundImage: photo == null
+            ? null
+            : MemoryImage(base64Decode(photo)),
+        child: photo == null
+            ? const Icon(Icons.person, color: Colors.white, size: 20)
+            : null,
+      ),
+      const SizedBox(width: 8),
+      Text('@$username',
+          style: const TextStyle(
+              color: Colors.white,
+              fontSize: 18,
+              fontWeight: FontWeight.bold)),
+    ],
+  ),
+);
               },
             ),
           ),
