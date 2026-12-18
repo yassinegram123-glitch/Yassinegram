@@ -244,6 +244,25 @@ class ReelsPage extends StatelessWidget {
               onPressed: () => FirebaseAuth.instance.signOut(),
             ),
           ),
+                    Positioned(
+            top: 52,
+            left: 16,
+            child: StreamBuilder<DocumentSnapshot>(
+              stream: FirebaseFirestore.instance
+                  .collection('users')
+                  .doc(FirebaseAuth.instance.currentUser!.uid)
+                  .snapshots(),
+              builder: (context, snap) {
+                final data = snap.data?.data() as Map<String, dynamic>?;
+                final username = data?['username'] as String? ?? '';
+                return Text('@$username',
+                    style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold));
+              },
+            ),
+          ),
         ],
       ),
     );
