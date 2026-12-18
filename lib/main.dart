@@ -80,7 +80,7 @@ class _VideoReelState extends State<VideoReel> {
       children: [
         if (controller.value.isInitialized)
           FittedBox(
-            fit: BoxFit.cover,
+            fit: BoxFit.contain,
             child: SizedBox(
               width: controller.value.size.width,
               height: controller.value.size.height,
