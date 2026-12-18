@@ -1,15 +1,211 @@
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
-void main() => runApp(const MyApp());
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await Firebase.initializeApp(
+    options: const FirebaseOptions(
+      apiKey: 'AIzaSyB1fkYVbrweEZnNJfAmAShFN3fYM8jDxU',
+      appId: '1:621561207728:android:062158b9a3e4ea5f71d475',
+      messagingSenderId: '621561207728',
+      projectId: 'myapp-e8db9',
+      storageBucket: 'myapp-e8db9.firebasestorage.app',
+    ),
+  );
+  runApp(const MyApp());
+}
 
 class MyApp extends StatelessWidget {
   const MyApp({super.key});
   @override
   Widget build(BuildContext context) {
-    return const MaterialApp(
+    return MaterialApp(
       debugShowCheckedModeBanner: false,
-      home: ReelsPage(),
+      home: StreamBuilder<User?>(
+        stream: FirebaseAuth.instance.authStateChanges(),
+        builder: (context, snap) {
+          if (snap.connectionState == ConnectionState.waiting) {
+            return const Scaffold(
+              backgroundColor: Colors.black,
+              body: Center(child: CircularProgressIndicator(color: Colors.white)),
+            );
+          }
+          return snap.hasData ? const ReelsPage() : const LoginPage();
+        },
+      ),
+    );
+  }
+}
+
+class LoginPage extends StatefulWidget {
+  const LoginPage({super.key});
+  @override
+  State<LoginPage> createState() => _LoginPageState();
+}
+
+class _LoginPageState extends State<LoginPage> {
+  final email = TextEditingController();
+  final pass = TextEditingController();
+  final phone = TextEditingController();
+  final code = TextEditingController();
+  bool byPhone = false;
+  bool isNew = false;
+  bool loading = false;
+  String? verificationId;
+  String msg = '';
+
+  Future<void> emailAuth() async {
+    setState(() { loading = true; msg = ''; });
+    try {
+      if (isNew) {
+        await FirebaseAuth.instance.createUserWithEmailAndPassword(
+          email: email.text.trim(), password: pass.text.trim());
+      } else {
+        await FirebaseAuth.instance.signInWithEmailAndPassword(
+          email: email.text.trim(), password: pass.text.trim());
+      }
+    } on FirebaseAuthException catch (e) {
+      setState(() => msg = e.message ?? 'وقع مشكل، عاود المحاولة');
+    }
+    if (mounted) setState(() => loading = false);
+  }
+
+  Future<void> sendCode() async {
+    setState(() { loading = true; msg = ''; });
+    await FirebaseAuth.instance.verifyPhoneNumber(
+      phoneNumber: phone.text.trim(),
+      verificationCompleted: (cred) async {
+        await FirebaseAuth.instance.signInWithCredential(cred);
+      },
+      verificationFailed: (e) {
+        if (mounted) setState(() { loading = false; msg = e.message ?? 'رقم غير صحيح'; });
+      },
+      codeSent: (id, _) {
+        if (mounted) setState(() { loading = false; verificationId = id; msg = 'صيفطنا ليك كود في SMS'; });
+      },
+      codeAutoRetrievalTimeout: (id) => verificationId = id,
+    );
+  }
+
+  Future<void> verifyCode() async {
+    setState(() { loading = true; msg = ''; });
+    try {
+      final cred = PhoneAuthProvider.credential(
+        verificationId: verificationId!, smsCode: code.text.trim());
+      await FirebaseAuth.instance.signInWithCredential(cred);
+    } on FirebaseAuthException catch (e) {
+      setState(() => msg = e.message ?? 'الكود غلط');
+    }
+    if (mounted) setState(() => loading = false);
+  }
+
+  InputDecoration deco(String label, String hint) => InputDecoration(
+        labelText: label,
+        hintText: hint,
+        labelStyle: const TextStyle(color: Colors.grey),
+        hintStyle: const TextStyle(color: Colors.grey),
+        enabledBorder: const OutlineInputBorder(borderSide: BorderSide(color: Colors.grey)),
+        focusedBorder: const OutlineInputBorder(borderSide: BorderSide(color: Colors.purple)),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.black,
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            children: [
+              const SizedBox(height: 40),
+              const Text('YassineGram',
+                  style: TextStyle(color: Colors.white, fontSize: 36, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 30),
+              Row(
+                children: [
+                  Expanded(
+                    child: ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                          backgroundColor: byPhone ? Colors.grey[800] : Colors.purple),
+                      onPressed: () => setState(() => byPhone = false),
+                      child: const Text('الإيميل', style: TextStyle(color: Colors.white)),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                          backgroundColor: byPhone ? Colors.purple : Colors.grey[800]),
+                      onPressed: () => setState(() => byPhone = true),
+                      child: const Text('الهاتف', style: TextStyle(color: Colors.white)),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 24),
+              if (!byPhone) ...[
+                TextField(controller: email, keyboardType: TextInputType.emailAddress,
+                    style: const TextStyle(color: Colors.white), decoration: deco('الإيميل', 'example@gmail.com')),
+                const SizedBox(height: 16),
+                TextField(controller: pass, obscureText: true,
+                    style: const TextStyle(color: Colors.white), decoration: deco('كلمة السر', '6 حروف على الأقل')),
+                const SizedBox(height: 24),
+                SizedBox(
+                  width: double.infinity, height: 50,
+                  child: ElevatedButton(
+                    style: ElevatedButton.styleFrom(backgroundColor: Colors.purple),
+                    onPressed: loading ? null : emailAuth,
+                    child: Text(isNew ? 'إنشاء حساب' : 'دخول',
+                        style: const TextStyle(color: Colors.white, fontSize: 18)),
+                  ),
+                ),
+                TextButton(
+                  onPressed: () => setState(() => isNew = !isNew),
+                  child: Text(isNew ? 'عندك حساب؟ دخل' : 'ما عندكش حساب؟ صايب واحد',
+                      style: const TextStyle(color: Colors.purpleAccent)),
+                ),
+              ] else ...[
+                TextField(controller: phone, keyboardType: TextInputType.phone,
+                    style: const TextStyle(color: Colors.white), decoration: deco('رقم الهاتف', '+2126XXXXXXXX')),
+                const SizedBox(height: 16),
+                SizedBox(
+                  width: double.infinity, height: 50,
+                  child: ElevatedButton(
+                    style: ElevatedButton.styleFrom(backgroundColor: Colors.purple),
+                    onPressed: loading ? null : sendCode,
+                    child: const Text('صيفط الكود', style: TextStyle(color: Colors.white, fontSize: 18)),
+                  ),
+                ),
+                if (verificationId != null) ...[
+                  const SizedBox(height: 16),
+                  TextField(controller: code, keyboardType: TextInputType.number,
+                      style: const TextStyle(color: Colors.white), decoration: deco('الكود', '123456')),
+                  const SizedBox(height: 16),
+                  SizedBox(
+                    width: double.infinity, height: 50,
+                    child: ElevatedButton(
+                      style: ElevatedButton.styleFrom(backgroundColor: Colors.green),
+                      onPressed: loading ? null : verifyCode,
+                      child: const Text('تأكيد الكود', style: TextStyle(color: Colors.white, fontSize: 18)),
+                    ),
+                  ),
+                ],
+              ],
+              if (loading) const Padding(
+                padding: EdgeInsets.only(top: 20),
+                child: CircularProgressIndicator(color: Colors.white),
+              ),
+              if (msg.isNotEmpty) Padding(
+                padding: const EdgeInsets.only(top: 20),
+                child: Text(msg, textAlign: TextAlign.center,
+                    style: const TextStyle(color: Colors.redAccent, fontSize: 15)),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
@@ -33,10 +229,21 @@ class ReelsPage extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.black,
-      body: PageView.builder(
-        scrollDirection: Axis.vertical,
-        itemCount: reels.length,
-        itemBuilder: (context, i) => VideoReel(reel: reels[i]),
+      body: Stack(
+        children: [
+          PageView.builder(
+            scrollDirection: Axis.vertical,
+            itemCount: reels.length,
+            itemBuilder: (context, i) => VideoReel(reel: reels[i]),
+          ),
+          Positioned(
+            top: 40, right: 16,
+            child: IconButton(
+              icon: const Icon(Icons.logout, color: Colors.white, size: 28),
+              onPressed: () => FirebaseAuth.instance.signOut(),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -95,36 +302,30 @@ class _VideoReelState extends State<VideoReel> {
           }),
         ),
         Positioned(
-          left: 16,
-          bottom: 32,
+          left: 16, bottom: 32,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-                          GestureDetector(
-              onTap: () => Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => ProfilePage(
-                    user: widget.reel.user,
-                    caption: widget.reel.caption,
+              GestureDetector(
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => ProfilePage(
+                      user: widget.reel.user,
+                      caption: widget.reel.caption,
+                    ),
                   ),
                 ),
+                child: Text(widget.reel.user,
+                    style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold)),
               ),
-              child: Text(widget.reel.user,
-                  style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold)),
-            ),
               const SizedBox(height: 6),
-              Text(widget.reel.caption,
-                  style: const TextStyle(color: Colors.white, fontSize: 15)),
+              Text(widget.reel.caption, style: const TextStyle(color: Colors.white, fontSize: 15)),
             ],
           ),
         ),
         Positioned(
-          right: 16,
-          bottom: 32,
+          right: 16, bottom: 32,
           child: Column(
             children: [
               IconButton(
@@ -143,6 +344,7 @@ class _VideoReelState extends State<VideoReel> {
     );
   }
 }
+
 class ProfilePage extends StatelessWidget {
   final String user;
   final String caption;
@@ -163,20 +365,13 @@ class ProfilePage extends StatelessWidget {
           CircleAvatar(
             radius: 45,
             backgroundColor: Colors.purple,
-            child: Text(user[0],
-                style: const TextStyle(color: Colors.white, fontSize: 36)),
+            child: Text(user[0], style: const TextStyle(color: Colors.white, fontSize: 36)),
           ),
           const SizedBox(height: 12),
-          Text(user,
-              style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 22,
-                  fontWeight: FontWeight.bold)),
-          Text('@${user.toLowerCase()}',
-              style: const TextStyle(color: Colors.grey, fontSize: 16)),
+          Text(user, style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold)),
+          Text('@${user.toLowerCase()}', style: const TextStyle(color: Colors.grey, fontSize: 16)),
           const SizedBox(height: 12),
-          Text(caption,
-              style: const TextStyle(color: Colors.white, fontSize: 16)),
+          Text(caption, style: const TextStyle(color: Colors.white, fontSize: 16)),
           const SizedBox(height: 24),
           const Row(
             mainAxisAlignment: MainAxisAlignment.spaceEvenly,
