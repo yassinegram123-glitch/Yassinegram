@@ -5,11 +5,12 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'dart:convert';
 import 'package:image_picker/image_picker.dart';
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp(
     options: const FirebaseOptions(
-            apiKey: 'AIzaSyB1fkFYVbrweEZnNJfAmAShFN3fYM8jDxU',
+      apiKey: 'AIzaSyB1fkFYVbrweEZnNJfAmAShFN3fYM8jDxU',
       appId: '1:621561207728:android:062158b9a3e4ea5f71d475',
       messagingSenderId: '621561207728',
       projectId: 'myapp-e8db9',
@@ -18,7 +19,8 @@ Future<void> main() async {
   );
   runApp(const MyApp());
 }
-  Future<void> pickProfilePhoto() async {
+
+Future<void> pickProfilePhoto() async {
   final picked = await ImagePicker().pickImage(
     source: ImageSource.gallery,
     maxWidth: 256,
@@ -33,8 +35,7 @@ Future<void> main() async {
       .collection('users')
       .doc(user.uid)
       .set({'photo': base64Encode(bytes)}, SetOptions(merge: true));
-  }
-
+}
 
 class MyApp extends StatelessWidget {
   const MyApp({super.key});
@@ -258,11 +259,14 @@ class ReelsPage extends StatelessWidget {
           Positioned(
             top: 40, right: 16,
             child: IconButton(
-              icon: const Icon(Icons.logout, color: Colors.white, size: 28),
-              onPressed: () => FirebaseAuth.instance.signOut(),
+              icon: const Icon(Icons.settings, color: Colors.white, size: 28),
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const MyProfilePage()),
+              ),
             ),
           ),
-                    Positioned(
+          Positioned(
             top: 52,
             left: 16,
             child: StreamBuilder<DocumentSnapshot>(
@@ -275,29 +279,32 @@ class ReelsPage extends StatelessWidget {
                 final username = data?['username'] as String? ?? '';
                 final photo = data?['photo'] as String?;
                 return GestureDetector(
-  onTap: pickProfilePhoto,
-  child: Row(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      CircleAvatar(
-        radius: 18,
-        backgroundColor: Colors.white24,
-        backgroundImage: photo == null
-            ? null
-            : MemoryImage(base64Decode(photo)),
-        child: photo == null
-            ? const Icon(Icons.person, color: Colors.white, size: 20)
-            : null,
-      ),
-      const SizedBox(width: 8),
-      Text('@$username',
-          style: const TextStyle(
-              color: Colors.white,
-              fontSize: 18,
-              fontWeight: FontWeight.bold)),
-    ],
-  ),
-);
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const MyProfilePage()),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      CircleAvatar(
+                        radius: 18,
+                        backgroundColor: Colors.white24,
+                        backgroundImage: photo == null
+                            ? null
+                            : MemoryImage(base64Decode(photo)),
+                        child: photo == null
+                            ? const Icon(Icons.person, color: Colors.white, size: 20)
+                            : null,
+                      ),
+                      const SizedBox(width: 8),
+                      Text('@$username',
+                          style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 18,
+                              fontWeight: FontWeight.bold)),
+                    ],
+                  ),
+                );
               },
             ),
           ),
@@ -453,73 +460,64 @@ class ProfilePage extends StatelessWidget {
     );
   }
 }
-class UsernameGate extends StatelessWidget {
-    const UsernameGate({super.key});
-  @override
-  Widget build(BuildContext context) {
-    final uid = FirebaseAuth.instance.currentUser!.uid;
-    return StreamBuilder<DocumentSnapshot>(
-      stream: FirebaseFirestore.instance.collection('users').doc(uid).snapshots(),
-      builder: (context, snap) {
-        if (!snap.hasData) {
-          return const Scaffold(body: Center(child: CircularProgressIndicator()));
-        }
-        final data = snap.data!.data() as Map<String, dynamic>?;
-        final username = data?['username'] as String?;
-        if (username == null || username.isEmpty) {
-          return const UsernameSetupPage();
-        }
-        return const ReelsPage();
-      },
-    );
-  }
-}
-class UsernameSetupPage extends StatefulWidget {
-  const UsernameSetupPage({super.key});
-  @override
-  State<UsernameSetupPage> createState() => _UsernameSetupPageState();
-}
-class _UsernameSetupPageState extends State<UsernameSetupPage> {
-  final _controller = TextEditingController();
-  bool _saving = false;
-  String? _error;
-  Future<void> _save() async {
-    final username = _controller.text.trim().toLowerCase();
-    if (username.length < 3) {
-      setState(() => _error = 'الاسم خاصو يكون 3 حروف على الأقل');
-      return;
-    }
-    setState(() { _saving = true; _error = null; });
-    final uid = FirebaseAuth.instance.currentUser!.uid;
-    final ref = FirebaseFirestore.instance.collection('users').doc(uid);
-    await ref.set({'username': username}, SetOptions(merge: true));
-  }
-    @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      body: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Text('اختار اسم المستخدم', style: TextStyle(fontSize: 24)),
-            const SizedBox(height: 20),
-            TextField(
-              controller: _controller,
-              decoration: InputDecoration(
-                labelText: 'Username',
-                errorText: _error,
-                border: const OutlineInputBorder(),
-              ),
-            ),
-            const SizedBox(height: 20),
-            ElevatedButton(
-              onPressed: _saving ? null : _save,
-              child: Text(_saving ? 'كيتحفظ...' : 'حفظ'),
-            ),
-          ],
+
+class MyProfilePage extends StatelessWidget {
+  const MyProfilePage({super.key});
+
+  Future<void> editUsername(BuildContext context, String current) async {
+    final controller = TextEditingController(text: current);
+    final name = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: Colors.grey[900],
+        title: const Text('تبديل اسم المستخدم', style: TextStyle(color: Colors.white)),
+        content: TextField(
+          controller: controller,
+          style: const TextStyle(color: Colors.white),
+          decoration: const InputDecoration(
+            hintText: 'username',
+            hintStyle: TextStyle(color: Colors.grey),
+          ),
         ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('إلغاء')),
+          TextButton(
+            onPressed: () => Navigator.pop(context, controller.text.trim().toLowerCase()),
+            child: const Text('حفظ'),
+          ),
+        ],
       ),
     );
+    if (name == null || name.length < 3) return;
+    final uid = FirebaseAuth.instance.currentUser!.uid;
+    await FirebaseFirestore.instance
+        .collection('users')
+        .doc(uid)
+        .set({'username': name}, SetOptions(merge: true));
   }
-}
+
+  Future<void> confirmLogout(BuildContext context) async {
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: Colors.grey[900],
+        title: const Text('تسجيل الخروج', style: TextStyle(color: Colors.white)),
+        content: const Text('متأكد بغيتي تخرج من الحساب؟',
+            style: TextStyle(color: Colors.white70)),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('إلغاء')),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('خروج', style: TextStyle(color: Colors.redAccent)),
+          ),
+        ],
+      ),
+    );
+    if (yes != true) return;
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    await FirebaseAuth.instance.signOut();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final user = FirebaseAuth.instance.currentUser!;
