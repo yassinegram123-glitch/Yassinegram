@@ -12,6 +12,16 @@ dependencies:
   cupertino_icons: ^1.0.8
   video_player: ^2.9.2
 
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_launcher_icons: ^0.14.3
+
+flutter_launcher_icons:
+  android: true
+  ios: true
+  image_path: "IMG-20261218-WA1419.jpg"
+
 flutter:
   uses-material-design: true
   assets:
