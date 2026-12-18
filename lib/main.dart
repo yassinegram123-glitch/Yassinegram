@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 Future<void> main() async {
@@ -32,7 +33,7 @@ class MyApp extends StatelessWidget {
               body: Center(child: CircularProgressIndicator(color: Colors.white)),
             );
           }
-          return snap.hasData ? const ReelsPage() : const LoginPage();
+          return snap.hasData ? const UsernameGate() : const LoginPage();
         },
       ),
     );
@@ -391,6 +392,76 @@ class ProfilePage extends StatelessWidget {
             ],
           ),
         ],
+      ),
+    );
+  }
+}
+class UsernameGate extends StatelessWidget {
+    const UsernameGate({super.key});
+  @override
+  Widget build(BuildContext context) {
+    final uid = FirebaseAuth.instance.currentUser!.uid;
+    return StreamBuilder<DocumentSnapshot>(
+      stream: FirebaseFirestore.instance.collection('users').doc(uid).snapshots(),
+      builder: (context, snap) {
+        if (!snap.hasData) {
+          return const Scaffold(body: Center(child: CircularProgressIndicator()));
+        }
+        final data = snap.data!.data() as Map<String, dynamic>?;
+        final username = data?['username'] as String?;
+        if (username == null || username.isEmpty) {
+          return const UsernameSetupPage();
+        }
+        return const ReelsPage();
+      },
+    );
+  }
+}
+class UsernameSetupPage extends StatefulWidget {
+  const UsernameSetupPage({super.key});
+  @override
+  State<UsernameSetupPage> createState() => _UsernameSetupPageState();
+}
+class _UsernameSetupPageState extends State<UsernameSetupPage> {
+  final _controller = TextEditingController();
+  bool _saving = false;
+  String? _error;
+  Future<void> _save() async {
+    final username = _controller.text.trim().toLowerCase();
+    if (username.length < 3) {
+      setState(() => _error = 'الاسم خاصو يكون 3 حروف على الأقل');
+      return;
+    }
+    setState(() { _saving = true; _error = null; });
+    final uid = FirebaseAuth.instance.currentUser!.uid;
+    final ref = FirebaseFirestore.instance.collection('users').doc(uid);
+    await ref.set({'username': username}, SetOptions(merge: true));
+  }
+    @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Text('اختار اسم المستخدم', style: TextStyle(fontSize: 24)),
+            const SizedBox(height: 20),
+            TextField(
+              controller: _controller,
+              decoration: InputDecoration(
+                labelText: 'Username',
+                errorText: _error,
+                border: const OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 20),
+            ElevatedButton(
+              onPressed: _saving ? null : _save,
+              child: Text(_saving ? 'كيتحفظ...' : 'حفظ'),
+            ),
+          ],
+        ),
       ),
     );
   }
