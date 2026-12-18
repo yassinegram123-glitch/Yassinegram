@@ -20,7 +20,7 @@ jobs:
       - run: flutter create --platforms=android --project-name yassinegram --org com.yassinegram .
       - run: cp /tmp/main.dart lib/main.dart
       - run: cp /tmp/pubspec.yaml pubspec.yaml
-     - run: sed -i 's/^android {/android {\n    lint { checkReleaseBuilds = false }/' android/app/build.gradle.kts
+      - run: "sed -i 's/^android {/android {\\n    lint { checkReleaseBuilds = false }/' android/app/build.gradle.kts"
       - run: sed -i 's/2.3.20/2.1.0/g' android/settings.gradle.kts
       - run: flutter pub get
       - run: dart run flutter_launcher_icons
