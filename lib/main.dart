@@ -8,33 +8,23 @@ import 'package:image_picker/image_picker.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await Firebase.initializeApp(
-    options: const FirebaseOptions(
-      apiKey: 'AIzaSyB1fkFYVbrweEZnNJfAmAShFN3fYM8jDxU',
-      appId: '1:621561207728:android:062158b9a3e4ea5f71d475',
-      messagingSenderId: '621561207728',
-      projectId: 'myapp-e8db9',
-      storageBucket: 'myapp-e8db9.firebasestorage.app',
-    ),
-  );
+  await Firebase.initializeApp(options: const FirebaseOptions(
+    apiKey: 'AIzaSyB1fkFYVbrweEZnNJfAmAShFN3fYM8jDxU',
+    appId: '1:621561207728:android:062158b9a3e4ea5f71d475',
+    messagingSenderId: '621561207728',
+    projectId: 'myapp-e8db9',
+    storageBucket: 'myapp-e8db9.firebasestorage.app',
+  ));
   runApp(const MyApp());
 }
 
 Future<void> pickProfilePhoto() async {
-  final picked = await ImagePicker().pickImage(
-    source: ImageSource.gallery,
-    maxWidth: 256,
-    maxHeight: 256,
-    imageQuality: 70,
-  );
+  final picked = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 256, maxHeight: 256, imageQuality: 70);
   if (picked == null) return;
   final user = FirebaseAuth.instance.currentUser;
   if (user == null) return;
   final bytes = await picked.readAsBytes();
-  await FirebaseFirestore.instance
-      .collection('users')
-      .doc(user.uid)
-      .set({'photo': base64Encode(bytes)}, SetOptions(merge: true));
+  await FirebaseFirestore.instance.collection('users').doc(user.uid).set({'photo': base64Encode(bytes)}, SetOptions(merge: true));
 }
 
 class MyApp extends StatelessWidget {
@@ -47,10 +37,7 @@ class MyApp extends StatelessWidget {
         stream: FirebaseAuth.instance.authStateChanges(),
         builder: (context, snap) {
           if (snap.connectionState == ConnectionState.waiting) {
-            return const Scaffold(
-              backgroundColor: Colors.black,
-              body: Center(child: CircularProgressIndicator(color: Colors.white)),
-            );
+            return const Scaffold(backgroundColor: Colors.black, body: Center(child: CircularProgressIndicator(color: Colors.white)));
           }
           return snap.hasData ? const UsernameGate() : const LoginPage();
         },
@@ -70,9 +57,7 @@ class _LoginPageState extends State<LoginPage> {
   final pass = TextEditingController();
   final phone = TextEditingController();
   final code = TextEditingController();
-  bool byPhone = false;
-  bool isNew = false;
-  bool loading = false;
+  bool byPhone = false, isNew = false, loading = false;
   String? verificationId;
   String msg = '';
 
@@ -80,11 +65,9 @@ class _LoginPageState extends State<LoginPage> {
     setState(() { loading = true; msg = ''; });
     try {
       if (isNew) {
-        await FirebaseAuth.instance.createUserWithEmailAndPassword(
-          email: email.text.trim(), password: pass.text.trim());
+        await FirebaseAuth.instance.createUserWithEmailAndPassword(email: email.text.trim(), password: pass.text.trim());
       } else {
-        await FirebaseAuth.instance.signInWithEmailAndPassword(
-          email: email.text.trim(), password: pass.text.trim());
+        await FirebaseAuth.instance.signInWithEmailAndPassword(email: email.text.trim(), password: pass.text.trim());
       }
     } on FirebaseAuthException catch (e) {
       setState(() => msg = e.message ?? 'وقع مشكل، عاود المحاولة');
@@ -96,15 +79,9 @@ class _LoginPageState extends State<LoginPage> {
     setState(() { loading = true; msg = ''; });
     await FirebaseAuth.instance.verifyPhoneNumber(
       phoneNumber: phone.text.trim(),
-      verificationCompleted: (cred) async {
-        await FirebaseAuth.instance.signInWithCredential(cred);
-      },
-      verificationFailed: (e) {
-        if (mounted) setState(() { loading = false; msg = e.message ?? 'رقم غير صحيح'; });
-      },
-      codeSent: (id, _) {
-        if (mounted) setState(() { loading = false; verificationId = id; msg = 'صيفطنا ليك كود في SMS'; });
-      },
+      verificationCompleted: (cred) async => await FirebaseAuth.instance.signInWithCredential(cred),
+      verificationFailed: (e) { if (mounted) setState(() { loading = false; msg = e.message ?? 'رقم غير صحيح'; }); },
+      codeSent: (id, _) { if (mounted) setState(() { loading = false; verificationId = id; msg = 'صيفطنا ليك كود في SMS'; }); },
       codeAutoRetrievalTimeout: (id) => verificationId = id,
     );
   }
@@ -112,8 +89,7 @@ class _LoginPageState extends State<LoginPage> {
   Future<void> verifyCode() async {
     setState(() { loading = true; msg = ''; });
     try {
-      final cred = PhoneAuthProvider.credential(
-        verificationId: verificationId!, smsCode: code.text.trim());
+      final cred = PhoneAuthProvider.credential(verificationId: verificationId!, smsCode: code.text.trim());
       await FirebaseAuth.instance.signInWithCredential(cred);
     } on FirebaseAuthException catch (e) {
       setState(() => msg = e.message ?? 'الكود غلط');
@@ -122,118 +98,79 @@ class _LoginPageState extends State<LoginPage> {
   }
 
   InputDecoration deco(String label, String hint) => InputDecoration(
-        labelText: label,
-        hintText: hint,
-        labelStyle: const TextStyle(color: Colors.grey),
-        hintStyle: const TextStyle(color: Colors.grey),
-        enabledBorder: const OutlineInputBorder(borderSide: BorderSide(color: Colors.grey)),
-        focusedBorder: const OutlineInputBorder(borderSide: BorderSide(color: Colors.purple)),
-      );
+    labelText: label, hintText: hint,
+    labelStyle: const TextStyle(color: Colors.grey),
+    hintStyle: const TextStyle(color: Colors.grey),
+    enabledBorder: const OutlineInputBorder(borderSide: BorderSide(color: Colors.grey)),
+    focusedBorder: const OutlineInputBorder(borderSide: BorderSide(color: Colors.purple)),
+  );
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.black,
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            children: [
-              const SizedBox(height: 40),
-              const Text('YassineGram',
-                  style: TextStyle(color: Colors.white, fontSize: 36, fontWeight: FontWeight.bold)),
-              const SizedBox(height: 30),
-              Row(
-                children: [
-                  Expanded(
-                    child: ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                          backgroundColor: byPhone ? Colors.grey[800] : Colors.purple),
-                      onPressed: () => setState(() => byPhone = false),
-                      child: const Text('الإيميل', style: TextStyle(color: Colors.white)),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                          backgroundColor: byPhone ? Colors.purple : Colors.grey[800]),
-                      onPressed: () => setState(() => byPhone = true),
-                      child: const Text('الهاتف', style: TextStyle(color: Colors.white)),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 24),
-              if (!byPhone) ...[
-                TextField(controller: email, keyboardType: TextInputType.emailAddress,
-                    style: const TextStyle(color: Colors.white), decoration: deco('الإيميل', 'example@gmail.com')),
-                const SizedBox(height: 16),
-                TextField(controller: pass, obscureText: true,
-                    style: const TextStyle(color: Colors.white), decoration: deco('كلمة السر', '6 حروف على الأقل')),
-                const SizedBox(height: 24),
-                SizedBox(
-                  width: double.infinity, height: 50,
-                  child: ElevatedButton(
-                    style: ElevatedButton.styleFrom(backgroundColor: Colors.purple),
-                    onPressed: loading ? null : emailAuth,
-                    child: Text(isNew ? 'إنشاء حساب' : 'دخول',
-                        style: const TextStyle(color: Colors.white, fontSize: 18)),
-                  ),
-                ),
-                TextButton(
-                  onPressed: () => setState(() => isNew = !isNew),
-                  child: Text(isNew ? 'عندك حساب؟ دخل' : 'ما عندكش حساب؟ صايب واحد',
-                      style: const TextStyle(color: Colors.purpleAccent)),
-                ),
-              ] else ...[
-                TextField(controller: phone, keyboardType: TextInputType.phone,
-                    style: const TextStyle(color: Colors.white), decoration: deco('رقم الهاتف', '+2126XXXXXXXX')),
-                const SizedBox(height: 16),
-                SizedBox(
-                  width: double.infinity, height: 50,
-                  child: ElevatedButton(
-                    style: ElevatedButton.styleFrom(backgroundColor: Colors.purple),
-                    onPressed: loading ? null : sendCode,
-                    child: const Text('صيفط الكود', style: TextStyle(color: Colors.white, fontSize: 18)),
-                  ),
-                ),
-                if (verificationId != null) ...[
-                  const SizedBox(height: 16),
-                  TextField(controller: code, keyboardType: TextInputType.number,
-                      style: const TextStyle(color: Colors.white), decoration: deco('الكود', '123456')),
-                  const SizedBox(height: 16),
-                  SizedBox(
-                    width: double.infinity, height: 50,
-                    child: ElevatedButton(
-                      style: ElevatedButton.styleFrom(backgroundColor: Colors.green),
-                      onPressed: loading ? null : verifyCode,
-                      child: const Text('تأكيد الكود', style: TextStyle(color: Colors.white, fontSize: 18)),
-                    ),
-                  ),
-                ],
-              ],
-              if (loading) const Padding(
-                padding: EdgeInsets.only(top: 20),
-                child: CircularProgressIndicator(color: Colors.white),
-              ),
-              if (msg.isNotEmpty) Padding(
-                padding: const EdgeInsets.only(top: 20),
-                child: Text(msg, textAlign: TextAlign.center,
-                    style: const TextStyle(color: Colors.redAccent, fontSize: 15)),
-              ),
+      body: SafeArea(child: SingleChildScrollView(
+        padding: const EdgeInsets.all(24),
+        child: Column(children: [
+          const SizedBox(height: 40),
+          const Text('YassineGram', style: TextStyle(color: Colors.white, fontSize: 36, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 30),
+          Row(children: [
+            Expanded(child: ElevatedButton(
+              style: ElevatedButton.styleFrom(backgroundColor: byPhone ? Colors.grey[800] : Colors.purple),
+              onPressed: () => setState(() => byPhone = false),
+              child: const Text('الإيميل', style: TextStyle(color: Colors.white)),
+            )),
+            const SizedBox(width: 12),
+            Expanded(child: ElevatedButton(
+              style: ElevatedButton.styleFrom(backgroundColor: byPhone ? Colors.purple : Colors.grey[800]),
+              onPressed: () => setState(() => byPhone = true),
+              child: const Text('الهاتف', style: TextStyle(color: Colors.white)),
+            )),
+          ]),
+          const SizedBox(height: 24),
+          if (!byPhone) ...[
+            TextField(controller: email, keyboardType: TextInputType.emailAddress, style: const TextStyle(color: Colors.white), decoration: deco('الإيميل', 'example@gmail.com')),
+            const SizedBox(height: 16),
+            TextField(controller: pass, obscureText: true, style: const TextStyle(color: Colors.white), decoration: deco('كلمة السر', '6 حروف على الأقل')),
+            const SizedBox(height: 24),
+            SizedBox(width: double.infinity, height: 50, child: ElevatedButton(
+              style: ElevatedButton.styleFrom(backgroundColor: Colors.purple),
+              onPressed: loading ? null : emailAuth,
+              child: Text(isNew ? 'إنشاء حساب' : 'دخول', style: const TextStyle(color: Colors.white, fontSize: 18)),
+            )),
+            TextButton(onPressed: () => setState(() => isNew = !isNew),
+              child: Text(isNew ? 'عندك حساب؟ دخل' : 'ما عندكش حساب؟ صايب واحد', style: const TextStyle(color: Colors.purpleAccent))),
+          ] else ...[
+            TextField(controller: phone, keyboardType: TextInputType.phone, style: const TextStyle(color: Colors.white), decoration: deco('رقم الهاتف', '+2126XXXXXXXX')),
+            const SizedBox(height: 16),
+            SizedBox(width: double.infinity, height: 50, child: ElevatedButton(
+              style: ElevatedButton.styleFrom(backgroundColor: Colors.purple),
+              onPressed: loading ? null : sendCode,
+              child: const Text('صيفط الكود', style: TextStyle(color: Colors.white, fontSize: 18)),
+            )),
+            if (verificationId != null) ...[
+              const SizedBox(height: 16),
+              TextField(controller: code, keyboardType: TextInputType.number, style: const TextStyle(color: Colors.white), decoration: deco('الكود', '123456')),
+              const SizedBox(height: 16),
+              SizedBox(width: double.infinity, height: 50, child: ElevatedButton(
+                style: ElevatedButton.styleFrom(backgroundColor: Colors.green),
+                onPressed: loading ? null : verifyCode,
+                child: const Text('تأكيد الكود', style: TextStyle(color: Colors.white, fontSize: 18)),
+              )),
             ],
-          ),
-        ),
-      ),
+          ],
+          if (loading) const Padding(padding: EdgeInsets.only(top: 20), child: CircularProgressIndicator(color: Colors.white)),
+          if (msg.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 20),
+            child: Text(msg, textAlign: TextAlign.center, style: const TextStyle(color: Colors.redAccent, fontSize: 15))),
+        ]),
+      )),
     );
   }
 }
 
 class Reel {
-  final String user;
-  final String caption;
-  final String url;
+  final String user, caption, url;
   const Reel(this.user, this.caption, this.url);
 }
 
@@ -249,67 +186,32 @@ class ReelsPage extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.black,
-      body: Stack(
-        children: [
-          PageView.builder(
-            scrollDirection: Axis.vertical,
-            itemCount: reels.length,
-            itemBuilder: (context, i) => VideoReel(reel: reels[i]),
-          ),
-          Positioned(
-            top: 40, right: 16,
-            child: IconButton(
-              icon: const Icon(Icons.settings, color: Colors.white, size: 28),
-              onPressed: () => Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const MyProfilePage()),
-              ),
-            ),
-          ),
-          Positioned(
-            top: 52,
-            left: 16,
-            child: StreamBuilder<DocumentSnapshot>(
-              stream: FirebaseFirestore.instance
-                  .collection('users')
-                  .doc(FirebaseAuth.instance.currentUser!.uid)
-                  .snapshots(),
-              builder: (context, snap) {
-                final data = snap.data?.data() as Map<String, dynamic>?;
-                final username = data?['username'] as String? ?? '';
-                final photo = data?['photo'] as String?;
-                return GestureDetector(
-                  onTap: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (_) => const MyProfilePage()),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      CircleAvatar(
-                        radius: 18,
-                        backgroundColor: Colors.white24,
-                        backgroundImage: photo == null
-                            ? null
-                            : MemoryImage(base64Decode(photo)),
-                        child: photo == null
-                            ? const Icon(Icons.person, color: Colors.white, size: 20)
-                            : null,
-                      ),
-                      const SizedBox(width: 8),
-                      Text('@$username',
-                          style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 18,
-                              fontWeight: FontWeight.bold)),
-                    ],
-                  ),
-                );
-              },
-            ),
-          ),
-        ],
-      ),
+      body: Stack(children: [
+        PageView.builder(scrollDirection: Axis.vertical, itemCount: reels.length,
+          itemBuilder: (context, i) => VideoReel(reel: reels[i])),
+        Positioned(top: 40, right: 16, child: IconButton(
+          icon: const Icon(Icons.settings, color: Colors.white, size: 28),
+          onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const MyProfilePage())),
+        )),
+        Positioned(top: 52, left: 16, child: StreamBuilder<DocumentSnapshot>(
+          stream: FirebaseFirestore.instance.collection('users').doc(FirebaseAuth.instance.currentUser!.uid).snapshots(),
+          builder: (context, snap) {
+            final data = snap.data?.data() as Map<String, dynamic>?;
+            final username = data?['username'] as String? ?? '';
+            final photo = data?['photo'] as String?;
+            return GestureDetector(
+              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const MyProfilePage())),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                CircleAvatar(radius: 18, backgroundColor: Colors.white24,
+                  backgroundImage: photo == null ? null : MemoryImage(base64Decode(photo)),
+                  child: photo == null ? const Icon(Icons.person, color: Colors.white, size: 20) : null),
+                const SizedBox(width: 8),
+                Text('@$username', style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
+              ]),
+            );
+          },
+        )),
+      ]),
     );
   }
 }
@@ -340,123 +242,64 @@ class _VideoReelState extends State<VideoReel> {
   }
 
   @override
-  void dispose() {
-    controller.dispose();
-    super.dispose();
-  }
+  void dispose() { controller.dispose(); super.dispose(); }
 
   @override
   Widget build(BuildContext context) {
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        if (controller.value.isInitialized)
-          FittedBox(
-            fit: BoxFit.contain,
-            child: SizedBox(
-              width: controller.value.size.width,
-              height: controller.value.size.height,
-              child: VideoPlayer(controller),
-            ),
-          )
-        else
-          const Center(child: CircularProgressIndicator(color: Colors.white)),
+    return Stack(fit: StackFit.expand, children: [
+      if (controller.value.isInitialized)
+        FittedBox(fit: BoxFit.contain, child: SizedBox(
+          width: controller.value.size.width, height: controller.value.size.height,
+          child: VideoPlayer(controller)))
+      else
+        const Center(child: CircularProgressIndicator(color: Colors.white)),
+      GestureDetector(onTap: () => setState(() {
+        controller.value.isPlaying ? controller.pause() : controller.play();
+      })),
+      Positioned(left: 16, bottom: 32, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         GestureDetector(
-          onTap: () => setState(() {
-            controller.value.isPlaying ? controller.pause() : controller.play();
-          }),
+          onTap: () => Navigator.push(context, MaterialPageRoute(
+            builder: (_) => ProfilePage(user: widget.reel.user, caption: widget.reel.caption))),
+          child: Text(widget.reel.user, style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold)),
         ),
-        Positioned(
-          left: 16, bottom: 32,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              GestureDetector(
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => ProfilePage(
-                      user: widget.reel.user,
-                      caption: widget.reel.caption,
-                    ),
-                  ),
-                ),
-                child: Text(widget.reel.user,
-                    style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold)),
-              ),
-              const SizedBox(height: 6),
-              Text(widget.reel.caption, style: const TextStyle(color: Colors.white, fontSize: 15)),
-            ],
-          ),
+        const SizedBox(height: 6),
+        Text(widget.reel.caption, style: const TextStyle(color: Colors.white, fontSize: 15)),
+      ])),
+      Positioned(right: 16, bottom: 32, child: Column(children: [
+        IconButton(
+          icon: Icon(liked ? Icons.favorite : Icons.favorite_border, color: liked ? Colors.red : Colors.white, size: 36),
+          onPressed: () => setState(() { liked = !liked; likes += liked ? 1 : -1; }),
         ),
-        Positioned(
-          right: 16, bottom: 32,
-          child: Column(
-            children: [
-              IconButton(
-                icon: Icon(liked ? Icons.favorite : Icons.favorite_border,
-                    color: liked ? Colors.red : Colors.white, size: 36),
-                onPressed: () => setState(() {
-                  liked = !liked;
-                  likes += liked ? 1 : -1;
-                }),
-              ),
-              Text('$likes', style: const TextStyle(color: Colors.white)),
-            ],
-          ),
-        ),
-      ],
-    );
+        Text('$likes', style: const TextStyle(color: Colors.white)),
+      ])),
+    ]);
   }
 }
 
 class ProfilePage extends StatelessWidget {
-  final String user;
-  final String caption;
+  final String user, caption;
   const ProfilePage({super.key, required this.user, required this.caption});
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.black,
-      appBar: AppBar(
-        backgroundColor: Colors.black,
-        foregroundColor: Colors.white,
-        title: Text(user),
-      ),
-      body: Column(
-        children: [
-          const SizedBox(height: 24),
-          CircleAvatar(
-            radius: 45,
-            backgroundColor: Colors.purple,
-            child: Text(user[0], style: const TextStyle(color: Colors.white, fontSize: 36)),
-          ),
-          const SizedBox(height: 12),
-          Text(user, style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold)),
-          Text('@${user.toLowerCase()}', style: const TextStyle(color: Colors.grey, fontSize: 16)),
-          const SizedBox(height: 12),
-          Text(caption, style: const TextStyle(color: Colors.white, fontSize: 16)),
-          const SizedBox(height: 24),
-          const Row(
-            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-            children: [
-              Column(children: [
-                Text('1', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
-                Text('Reels', style: TextStyle(color: Colors.grey)),
-              ]),
-              Column(children: [
-                Text('0', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
-                Text('Followers', style: TextStyle(color: Colors.grey)),
-              ]),
-              Column(children: [
-                Text('0', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
-                Text('Following', style: TextStyle(color: Colors.grey)),
-              ]),
-            ],
-          ),
-        ],
-      ),
+      appBar: AppBar(backgroundColor: Colors.black, foregroundColor: Colors.white, title: Text(user)),
+      body: Column(children: [
+        const SizedBox(height: 24),
+        CircleAvatar(radius: 45, backgroundColor: Colors.purple,
+          child: Text(user[0], style: const TextStyle(color: Colors.white, fontSize: 36))),
+        const SizedBox(height: 12),
+        Text(user, style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold)),
+        Text('@${user.toLowerCase()}', style: const TextStyle(color: Colors.grey, fontSize: 16)),
+        const SizedBox(height: 12),
+        Text(caption, style: const TextStyle(color: Colors.white, fontSize: 16)),
+        const SizedBox(height: 24),
+        const Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+          Column(children: [Text('1', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)), Text('Reels', style: TextStyle(color: Colors.grey))]),
+          Column(children: [Text('0', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)), Text('Followers', style: TextStyle(color: Colors.grey))]),
+          Column(children: [Text('0', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)), Text('Following', style: TextStyle(color: Colors.grey))]),
+        ]),
+      ]),
     );
   }
 }
@@ -471,29 +314,17 @@ class MyProfilePage extends StatelessWidget {
       builder: (context) => AlertDialog(
         backgroundColor: Colors.grey[900],
         title: const Text('تبديل اسم المستخدم', style: TextStyle(color: Colors.white)),
-        content: TextField(
-          controller: controller,
-          style: const TextStyle(color: Colors.white),
-          decoration: const InputDecoration(
-            hintText: 'username',
-            hintStyle: TextStyle(color: Colors.grey),
-          ),
-        ),
+        content: TextField(controller: controller, style: const TextStyle(color: Colors.white),
+          decoration: const InputDecoration(hintText: 'username', hintStyle: TextStyle(color: Colors.grey))),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context), child: const Text('إلغاء')),
-          TextButton(
-            onPressed: () => Navigator.pop(context, controller.text.trim().toLowerCase()),
-            child: const Text('حفظ'),
-          ),
+          TextButton(onPressed: () => Navigator.pop(context, controller.text.trim().toLowerCase()), child: const Text('حفظ')),
         ],
       ),
     );
     if (name == null || name.length < 3) return;
     final uid = FirebaseAuth.instance.currentUser!.uid;
-    await FirebaseFirestore.instance
-        .collection('users')
-        .doc(uid)
-        .set({'username': name}, SetOptions(merge: true));
+    await FirebaseFirestore.instance.collection('users').doc(uid).set({'username': name}, SetOptions(merge: true));
   }
 
   Future<void> confirmLogout(BuildContext context) async {
@@ -502,14 +333,11 @@ class MyProfilePage extends StatelessWidget {
       builder: (context) => AlertDialog(
         backgroundColor: Colors.grey[900],
         title: const Text('تسجيل الخروج', style: TextStyle(color: Colors.white)),
-        content: const Text('متأكد بغيتي تخرج من الحساب؟',
-            style: TextStyle(color: Colors.white70)),
+        content: const Text('متأكد بغيتي تخرج من الحساب؟', style: TextStyle(color: Colors.white70)),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('إلغاء')),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('خروج', style: TextStyle(color: Colors.redAccent)),
-          ),
+          TextButton(onPressed: () => Navigator.pop(context, true),
+            child: const Text('خروج', style: TextStyle(color: Colors.redAccent))),
         ],
       ),
     );
@@ -521,3 +349,99 @@ class MyProfilePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final user = FirebaseAuth.instance.currentUser!;
+    return Scaffold(
+      backgroundColor: Colors.black,
+      appBar: AppBar(backgroundColor: Colors.black, foregroundColor: Colors.white, title: const Text('البروفيل والإعدادات')),
+      body: StreamBuilder<DocumentSnapshot>(
+        stream: FirebaseFirestore.instance.collection('users').doc(user.uid).snapshots(),
+        builder: (context, snap) {
+          final data = snap.data?.data() as Map<String, dynamic>?;
+          final username = data?['username'] as String? ?? '';
+          final photo = data?['photo'] as String?;
+          return ListView(children: [
+            const SizedBox(height: 24),
+            Center(child: GestureDetector(
+              onTap: pickProfilePhoto,
+              child: CircleAvatar(radius: 50, backgroundColor: Colors.purple,
+                backgroundImage: photo == null ? null : MemoryImage(base64Decode(photo)),
+                child: photo == null ? const Icon(Icons.person, color: Colors.white, size: 50) : null),
+            )),
+            const SizedBox(height: 12),
+            Center(child: Text('@$username', style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold))),
+            Center(child: Text(user.email ?? user.phoneNumber ?? '', style: const TextStyle(color: Colors.grey))),
+            const SizedBox(height: 8),
+            const Center(child: Text('ضغط على التصويرة باش تبدلها', style: TextStyle(color: Colors.grey, fontSize: 13))),
+            const SizedBox(height: 24),
+            const Padding(padding: EdgeInsets.symmetric(horizontal: 16),
+              child: Text('الإعدادات', style: TextStyle(color: Colors.grey, fontWeight: FontWeight.bold))),
+            ListTile(leading: const Icon(Icons.photo_camera, color: Colors.white),
+              title: const Text('تبديل تصويرة البروفيل', style: TextStyle(color: Colors.white)), onTap: pickProfilePhoto),
+            ListTile(leading: const Icon(Icons.alternate_email, color: Colors.white),
+              title: const Text('تبديل اسم المستخدم', style: TextStyle(color: Colors.white)),
+              onTap: () => editUsername(context, username)),
+            const ListTile(leading: Icon(Icons.info_outline, color: Colors.white),
+              title: Text('حول التطبيق', style: TextStyle(color: Colors.white)),
+              subtitle: Text('YassineGram - النسخة 1.0', style: TextStyle(color: Colors.grey))),
+            const Divider(color: Colors.white24),
+            ListTile(leading: const Icon(Icons.logout, color: Colors.redAccent),
+              title: const Text('تسجيل الخروج', style: TextStyle(color: Colors.redAccent, fontWeight: FontWeight.bold)),
+              onTap: () => confirmLogout(context)),
+          ]);
+        },
+      ),
+    );
+  }
+}
+
+class UsernameGate extends StatelessWidget {
+  const UsernameGate({super.key});
+  @override
+  Widget build(BuildContext context) {
+    final uid = FirebaseAuth.instance.currentUser!.uid;
+    return StreamBuilder<DocumentSnapshot>(
+      stream: FirebaseFirestore.instance.collection('users').doc(uid).snapshots(),
+      builder: (context, snap) {
+        if (!snap.hasData) return const Scaffold(body: Center(child: CircularProgressIndicator()));
+        final data = snap.data!.data() as Map<String, dynamic>?;
+        final username = data?['username'] as String?;
+        if (username == null || username.isEmpty) return const UsernameSetupPage();
+        return const ReelsPage();
+      },
+    );
+  }
+}
+
+class UsernameSetupPage extends StatefulWidget {
+  const UsernameSetupPage({super.key});
+  @override
+  State<UsernameSetupPage> createState() => _UsernameSetupPageState();
+}
+
+class _UsernameSetupPageState extends State<UsernameSetupPage> {
+  final _controller = TextEditingController();
+  bool _saving = false;
+  String? _error;
+
+  Future<void> _save() async {
+    final username = _controller.text.trim().toLowerCase();
+    if (username.length < 3) { setState(() => _error = 'الاسم خاصو يكون 3 حروف على الأقل'); return; }
+    setState(() { _saving = true; _error = null; });
+    final uid = FirebaseAuth.instance.currentUser!.uid;
+    await FirebaseFirestore.instance.collection('users').doc(uid).set({'username': username}, SetOptions(merge: true));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(body: Padding(
+      padding: const EdgeInsets.all(24),
+      child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+        const Text('اختار اسم المستخدم', style: TextStyle(fontSize: 24)),
+        const SizedBox(height: 20),
+        TextField(controller: _controller, decoration: InputDecoration(
+          labelText: 'Username', errorText: _error, border: const OutlineInputBorder())),
+        const SizedBox(height: 20),
+        ElevatedButton(onPressed: _saving ? null : _save, child: Text(_saving ? 'كيتحفظ...' : 'حفظ')),
+      ]),
+    ));
+  }
+}
