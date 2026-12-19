@@ -679,6 +679,7 @@ class FeedPage extends StatelessWidget {
       stream: FirebaseFirestore.instance.collection('posts')
         .orderBy('createdAt', descending: true).snapshots(),
       builder: (c, s) {
+             if (s.hasError) return Center(child: Text('${s.error}', style: const TextStyle(color: Colors.red)));
         if (!s.hasData) return const Center(child: CircularProgressIndicator(color: Colors.white));
         final docs = s.data!.docs;
         return ListView(children: [
