@@ -168,3 +168,72 @@ class _SearchPageState extends State<SearchPage> {
         })),
     ]));
 }
+class ProfileStats extends StatelessWidget {
+  final String uid;
+  const ProfileStats({super.key, required this.uid});
+  Widget stat(String n, String label) => Column(children: [
+    Text(n, style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
+    Text(label, style: const TextStyle(color: Colors.grey))]);
+  @override Widget build(BuildContext c) => Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+    StreamBuilder<QuerySnapshot>(
+      stream: FirebaseFirestore.instance.collection('reels').where('uid', isEqualTo: uid).snapshots(),
+      builder: (c, s) => stat('${s.data?.docs.length ?? 0}', 'منشور')),
+    StreamBuilder<QuerySnapshot>(
+      stream: FirebaseFirestore.instance.collection('users').where('following', arrayContains: uid).snapshots(),
+      builder: (c, s) => stat('${s.data?.docs.length ?? 0}', 'متابع')),
+    StreamBuilder<DocumentSnapshot>(
+      stream: FirebaseFirestore.instance.collection('users').doc(uid).snapshots(),
+      builder: (c, s) {
+        final d = s.data?.data() as Map<String, dynamic>?;
+        return stat('${(d?['following'] as List?)?.length ?? 0}', 'كيتبع');
+      }),
+  ]);
+}
+
+class PostsGrid extends StatelessWidget {
+  final String uid;
+  const PostsGrid({super.key, required this.uid});
+  @override Widget build(BuildContext c) => StreamBuilder<QuerySnapshot>(
+    stream: FirebaseFirestore.instance.collection('reels').where('uid', isEqualTo: uid).snapshots(),
+    builder: (c, s) {
+      if (!s.hasData) return const Padding(padding: EdgeInsets.all(24),
+        child: Center(child: CircularProgressIndicator(color: Colors.white)));
+      final docs = [...s.data!.docs];
+      docs.sort((a, b) => ((b.data() as Map)['createdAt'] ?? 0).compareTo((a.data() as Map)['createdAt'] ?? 0));
+      if (docs.isEmpty) return const Padding(padding: EdgeInsets.all(32),
+        child: Center(child: Text('باقي ما نشر حتى ريل ولا تصويرة', style: TextStyle(color: Colors.grey, fontSize: 15))));
+      final mine = uid == FirebaseAuth.instance.currentUser!.uid;
+      return GridView.builder(shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(2), itemCount: docs.length,
+        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: 3, crossAxisSpacing: 2, mainAxisSpacing: 2, childAspectRatio: 0.7),
+        itemBuilder: (c, i) {
+          final d = docs[i].data() as Map<String, dynamic>;
+          final type = d['type'] as String? ?? 'video';
+          final reel = Reel(docs[i].id, d['username'] ?? '', d['caption'] ?? '', d['url'] ?? '', type);
+          return GestureDetector(
+            onTap: () => Navigator.push(c, MaterialPageRoute(
+              builder: (_) => Scaffold(backgroundColor: Colors.black,
+                appBar: AppBar(backgroundColor: Colors.black, foregroundColor: Colors.white,
+                  title: Text('@${reel.user}')),
+                body: VideoReel(reel: reel)))),
+            onLongPress: !mine ? null : () async {
+              final yes = await showDialog<bool>(context: c, builder: (c) => AlertDialog(
+                backgroundColor: Colors.grey[900],
+                title: const Text('مسح المنشور', style: TextStyle(color: Colors.white)),
+                content: const Text('متأكد بغيتي تمسح هاد المنشور؟', style: TextStyle(color: Colors.white70)),
+                actions: [TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('إلغاء')),
+                  TextButton(onPressed: () => Navigator.pop(c, true),
+                    child: const Text('مسح', style: TextStyle(color: Colors.redAccent)))]));
+              if (yes == true) await FirebaseFirestore.instance.collection('reels').doc(docs[i].id).delete();
+            },
+            child: Stack(fit: StackFit.expand, children: [
+              Image.network(thumbUrl(reel.url, type), fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => Container(color: Colors.grey[900],
+                  child: const Icon(Icons.broken_image, color: Colors.grey))),
+              if (type == 'video') const Positioned(top: 6, right: 6,
+                child: Icon(Icons.play_arrow, color: Colors.white, size: 20)),
+            ]));
+        });
+    });
+}
