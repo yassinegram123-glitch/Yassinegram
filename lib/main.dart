@@ -560,3 +560,69 @@ class _VideoReelState extends State<VideoReel> {
     ]);
   }
 }
+class MyProfilePage extends StatelessWidget {
+  const MyProfilePage({super.key});
+  Future<void> editUsername(BuildContext c, String current) async {
+    final ctrl = TextEditingController(text: current);
+    final name = await showDialog<String>(context: c, builder: (c) => AlertDialog(
+      backgroundColor: Colors.grey[900],
+      title: const Text('تبديل اسم المستخدم', style: TextStyle(color: Colors.white)),
+      content: TextField(controller: ctrl, style: const TextStyle(color: Colors.white),
+        decoration: const InputDecoration(hintText: 'username', hintStyle: TextStyle(color: Colors.grey))),
+      actions: [TextButton(onPressed: () => Navigator.pop(c), child: const Text('إلغاء')),
+        TextButton(onPressed: () => Navigator.pop(c, ctrl.text.trim().toLowerCase()), child: const Text('حفظ'))]));
+    if (name == null || name.length < 3) return;
+    await FirebaseFirestore.instance.collection('users')
+        .doc(FirebaseAuth.instance.currentUser!.uid).set({'username': name}, SetOptions(merge: true));
+  }
+  @override Widget build(BuildContext c) {
+    final user = FirebaseAuth.instance.currentUser!;
+    return Scaffold(backgroundColor: Colors.black,
+      appBar: AppBar(backgroundColor: Colors.black, foregroundColor: Colors.white, title: const Text('البروفيل والإعدادات')),
+      body: StreamBuilder<DocumentSnapshot>(
+        stream: FirebaseFirestore.instance.collection('users').doc(user.uid).snapshots(),
+        builder: (c, s) {
+          final d = s.data?.data() as Map<String, dynamic>?;
+          final username = d?['username'] as String? ?? '';
+          return ListView(children: [
+            const SizedBox(height: 24),
+            Center(child: GestureDetector(onTap: pickProfilePhoto, child: avatar(d?['photo'], 50))),
+            const SizedBox(height: 12),
+            Center(child: Text('@$username', style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold))),
+            Center(child: Text(user.email ?? user.phoneNumber ?? '', style: const TextStyle(color: Colors.grey))),
+            const SizedBox(height: 16),
+            ProfileStats(uid: user.uid),
+            const SizedBox(height: 20),
+            const Padding(padding: EdgeInsets.symmetric(horizontal: 16),
+              child: Text('الريلات والتصاور ديالي، ضغط مطولا على أي واحد باش تمسحو',
+                style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15))),
+            const SizedBox(height: 10),
+            PostsGrid(uid: user.uid),
+            const SizedBox(height: 24),
+            const Padding(padding: EdgeInsets.symmetric(horizontal: 16),
+              child: Text('الإعدادات', style: TextStyle(color: Colors.grey, fontWeight: FontWeight.bold))),
+            ListTile(leading: const Icon(Icons.photo_camera, color: Colors.white),
+              title: const Text('تبديل تصويرة البروفيل', style: TextStyle(color: Colors.white)), onTap: pickProfilePhoto),
+            ListTile(leading: const Icon(Icons.alternate_email, color: Colors.white),
+              title: const Text('تبديل اسم المستخدم', style: TextStyle(color: Colors.white)),
+              onTap: () => editUsername(c, username)),
+            const ListTile(leading: Icon(Icons.info_outline, color: Colors.white),
+              title: Text('حول التطبيق', style: TextStyle(color: Colors.white)),
+              subtitle: Text('YassineGram - النسخة 1.0', style: TextStyle(color: Colors.grey))),
+            const Divider(color: Colors.white24),
+            ListTile(leading: const Icon(Icons.logout, color: Colors.redAccent),
+              title: const Text('تسجيل الخروج', style: TextStyle(color: Colors.redAccent, fontWeight: FontWeight.bold)),
+              onTap: () async {
+                final yes = await showDialog<bool>(context: c, builder: (c) => AlertDialog(
+                  backgroundColor: Colors.grey[900],
+                  title: const Text('تسجيل الخروج', style: TextStyle(color: Colors.white)),
+                  content: const Text('متأكد بغيتي تخرج من الحساب؟', style: TextStyle(color: Colors.white70)),
+                  actions: [TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('إلغاء')),
+                    TextButton(onPressed: () => Navigator.pop(c, true),
+                      child: const Text('خروج', style: TextStyle(color: Colors.redAccent)))]));
+                if (yes == true) await FirebaseAuth.instance.signOut();
+              }),
+          ]);
+        }));
+  }
+}
