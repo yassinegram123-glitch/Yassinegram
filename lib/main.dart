@@ -237,3 +237,75 @@ class PostsGrid extends StatelessWidget {
         });
     });
 }
+class UserProfilePage extends StatelessWidget {
+  final String uid, username; final String? photo;
+  const UserProfilePage({super.key, required this.uid, required this.username, this.photo});
+  @override Widget build(BuildContext c) {
+    final myUid = FirebaseAuth.instance.currentUser!.uid;
+    return Scaffold(backgroundColor: Colors.black,
+      appBar: AppBar(backgroundColor: Colors.black, foregroundColor: Colors.white, title: Text('@$username')),
+      body: ListView(children: [
+        const SizedBox(height: 24), Center(child: avatar(photo, 45)), const SizedBox(height: 12),
+        Center(child: Text('@$username', style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold))),
+        const SizedBox(height: 20),
+        ProfileStats(uid: uid),
+        const SizedBox(height: 20),
+        if (uid != myUid) Padding(padding: const EdgeInsets.symmetric(horizontal: 24),
+          child: StreamBuilder<DocumentSnapshot>(
+            stream: FirebaseFirestore.instance.collection('users').doc(myUid).snapshots(),
+            builder: (c, s) {
+              final d = s.data?.data() as Map<String, dynamic>?;
+              final following = ((d?['following'] as List?) ?? []).contains(uid);
+              return SizedBox(height: 46, child: ElevatedButton(
+                style: ElevatedButton.styleFrom(backgroundColor: following ? Colors.grey[800] : Colors.purple),
+                onPressed: () => FirebaseFirestore.instance.collection('users').doc(myUid).set({
+                  'following': following ? FieldValue.arrayRemove([uid]) : FieldValue.arrayUnion([uid])
+                }, SetOptions(merge: true)),
+                child: Text(following ? 'كتبعو، ضغط باش تحيد المتابعة' : 'تبعو',
+                  style: const TextStyle(color: Colors.white, fontSize: 16))));
+            })),
+        const SizedBox(height: 24),
+        PostsGrid(uid: uid),
+      ]));
+  }
+}
+
+class Reel {
+  final String id, user, caption, url, type;
+  const Reel(this.id, this.user, this.caption, this.url, [this.type = 'video']);
+}
+const sampleReels = [
+  Reel('', 'Sara', 'فيديو تجريبي', 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerJoyrides.mp4'),
+  Reel('', 'Omar', 'ريل آخر', 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4'),
+];
+
+class ReelsPage extends StatelessWidget {
+  const ReelsPage({super.key});
+  @override Widget build(BuildContext c) => Scaffold(backgroundColor: Colors.black,
+    body: Stack(children: [
+      StreamBuilder<QuerySnapshot>(
+        stream: FirebaseFirestore.instance.collection('reels').orderBy('createdAt', descending: true).snapshots(),
+        builder: (c, s) {
+          final all = <Reel>[...sampleReels];
+          if (s.hasData) {
+            all.insertAll(0, s.data!.docs.map((doc) {
+              final d = doc.data() as Map<String, dynamic>;
+              return Reel(doc.id, d['username'] ?? '', d['caption'] ?? '', d['url'] ?? '', d['type'] ?? 'video');
+            }));
+          }
+          return PageView.builder(scrollDirection: Axis.vertical, itemCount: all.length,
+            itemBuilder: (c, i) => VideoReel(reel: all[i]));
+        }),
+      Positioned(top: 44, left: 16, right: 16, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        StreamBuilder<DocumentSnapshot>(
+          stream: FirebaseFirestore.instance.collection('users').doc(FirebaseAuth.instance.currentUser!.uid).snapshots(),
+          builder: (c, s) {
+            final d = s.data?.data() as Map<String, dynamic>?;
+            return Row(mainAxisSize: MainAxisSize.min, children: [
+              avatar(d?['photo'], 18), const SizedBox(width: 8),
+              Text('@${d?['username'] ?? ''}', style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold))]);
+          }),
+        const SizedBox(height: 10), const StoriesRow(),
+      ])),
+    ]));
+}
