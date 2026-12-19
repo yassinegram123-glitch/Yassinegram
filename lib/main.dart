@@ -3,7 +3,6 @@ import 'package:video_player/video_player.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:firebase_storage/firebase_storage.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'package:image_picker/image_picker.dart';
@@ -16,6 +15,30 @@ Future<void> main() async {
     messagingSenderId: '621561207728', projectId: 'myapp-e8db9',
     storageBucket: 'myapp-e8db9.firebasestorage.app'));
   runApp(const MyApp());
+}
+
+Future<String> uploadToCloudinary(String path) async {
+  const cloudName = 'u5edjjxu';
+  const uploadPreset = 'app_uploads';
+  final file = File(path);
+  final boundary = '----dart${DateTime.now().millisecondsSinceEpoch}';
+  final req = await HttpClient().postUrl(
+    Uri.parse('https://api.cloudinary.com/v1_1/$cloudName/video/upload'));
+  req.headers.set('Content-Type', 'multipart/form-data; boundary=$boundary');
+  void field(String name, String value) {
+    req.write('--$boundary\r\nContent-Disposition: form-data; name="$name"\r\n\r\n$value\r\n');
+  }
+  field('upload_preset', uploadPreset);
+  req.write('--$boundary\r\nContent-Disposition: form-data; name="file"; filename="reel.mp4"\r\nContent-Type: video/mp4\r\n\r\n');
+  await req.addStream(file.openRead());
+  req.write('\r\n--$boundary--\r\n');
+  final res = await req.close();
+  final body = await res.transform(utf8.decoder).join();
+  final data = jsonDecode(body) as Map<String, dynamic>;
+  if (res.statusCode != 200 || data['secure_url'] == null) {
+    throw Exception(data['error']?['message'] ?? body);
+  }
+  return data['secure_url'] as String;
 }
 
 Future<void> pickProfilePhoto() async {
@@ -168,22 +191,17 @@ class PublishPage extends StatefulWidget {
 }
 class _PublishPageState extends State<PublishPage> {
   final caption = TextEditingController();
-  String? path; double progress = 0; bool uploading = false; String msg = '';
+  String? path; bool uploading = false; String msg = '';
   Future<void> publish() async {
     if (path == null) { setState(() => msg = 'اختار فيديو أولا'); return; }
-    setState(() { uploading = true; progress = 0; msg = ''; });
+    setState(() { uploading = true; msg = ''; });
     try {
       final uid = FirebaseAuth.instance.currentUser!.uid;
-      final ref = FirebaseStorage.instance.ref('reels/${uid}_${DateTime.now().millisecondsSinceEpoch}.mp4');
-      final task = ref.putFile(File(path!));
-      task.snapshotEvents.listen((s) {
-        if (s.totalBytes > 0 && mounted) setState(() => progress = s.bytesTransferred / s.totalBytes);
-      });
-      await task;
+      final url = await uploadToCloudinary(path!);
       final d = await myData();
       await FirebaseFirestore.instance.collection('reels').add({'uid': uid,
         'username': d['username'] ?? '', 'caption': caption.text.trim(),
-        'url': await ref.getDownloadURL(), 'createdAt': DateTime.now().millisecondsSinceEpoch});
+        'url': url, 'createdAt': DateTime.now().millisecondsSinceEpoch});
       if (mounted) setState(() { uploading = false; path = null; caption.clear(); msg = 'تنشر الريل، شوفو في الرئيسية'; });
     } catch (e) {
       if (mounted) setState(() { uploading = false; msg = 'وقع مشكل في الرفع: $e'; });
@@ -212,9 +230,9 @@ class _PublishPageState extends State<PublishPage> {
           focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: Colors.purple)))),
       const SizedBox(height: 24),
       if (uploading) ...[
-        LinearProgressIndicator(value: progress, color: Colors.purpleAccent, backgroundColor: Colors.grey[800]),
+        const LinearProgressIndicator(color: Colors.purpleAccent),
         const SizedBox(height: 8),
-        Text('كيترفع... ${(progress * 100).toInt()}%', style: const TextStyle(color: Colors.white)),
+        const Text('كيترفع ل Cloudinary، تسنى شوية...', style: TextStyle(color: Colors.white)),
         const SizedBox(height: 16)],
       SizedBox(width: double.infinity, height: 50, child: ElevatedButton(
         style: ElevatedButton.styleFrom(backgroundColor: Colors.purple),
