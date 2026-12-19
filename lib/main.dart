@@ -309,3 +309,77 @@ class ReelsPage extends StatelessWidget {
       ])),
     ]));
 }
+class PublishPage extends StatefulWidget {
+  const PublishPage({super.key});
+  @override State<PublishPage> createState() => _PublishPageState();
+}
+class _PublishPageState extends State<PublishPage> {
+  final caption = TextEditingController();
+  String? path; bool isVideo = true, uploading = false; String msg = '';
+  Future<void> publish() async {
+    if (path == null) { setState(() => msg = isVideo ? 'اختار فيديو أولا' : 'اختار تصويرة أولا'); return; }
+    setState(() { uploading = true; msg = ''; });
+    try {
+      final uid = FirebaseAuth.instance.currentUser!.uid;
+      final url = await uploadToCloudinary(path!, isVideo);
+      final d = await myData();
+      await FirebaseFirestore.instance.collection('reels').add({'uid': uid,
+        'username': d['username'] ?? '', 'caption': caption.text.trim(),
+        'url': url, 'type': isVideo ? 'video' : 'image', 'likes': [],
+        'createdAt': DateTime.now().millisecondsSinceEpoch});
+      if (mounted) setState(() { uploading = false; path = null; caption.clear();
+        msg = 'تنشر، غادي تلقاه في الرئيسية والبروفيل'; });
+    } catch (e) {
+      if (mounted) setState(() { uploading = false; msg = 'وقع مشكل في الرفع: $e'; });
+    }
+  }
+  @override Widget build(BuildContext c) => Scaffold(backgroundColor: Colors.black,
+    appBar: AppBar(backgroundColor: Colors.black, foregroundColor: Colors.white, title: const Text('نشر')),
+    body: SingleChildScrollView(padding: const EdgeInsets.all(24), child: Column(children: [
+      Row(children: [
+        Expanded(child: ElevatedButton(
+          style: ElevatedButton.styleFrom(backgroundColor: isVideo ? Colors.purple : Colors.grey[800]),
+          onPressed: uploading ? null : () => setState(() { isVideo = true; path = null; msg = ''; }),
+          child: const Text('فيديو / ريل', style: TextStyle(color: Colors.white)))),
+        const SizedBox(width: 12),
+        Expanded(child: ElevatedButton(
+          style: ElevatedButton.styleFrom(backgroundColor: !isVideo ? Colors.purple : Colors.grey[800]),
+          onPressed: uploading ? null : () => setState(() { isVideo = false; path = null; msg = ''; }),
+          child: const Text('تصويرة', style: TextStyle(color: Colors.white)))),
+      ]),
+      const SizedBox(height: 24),
+      Icon(path == null ? (isVideo ? Icons.video_library_outlined : Icons.photo_outlined) : Icons.check_circle,
+        color: path == null ? Colors.white70 : Colors.green, size: 80),
+      const SizedBox(height: 16),
+      Text(path == null ? (isVideo ? 'ما اخترتي حتى فيديو' : 'ما اخترتي حتى تصويرة') : 'جاهز للنشر',
+        style: const TextStyle(color: Colors.white, fontSize: 16)),
+      const SizedBox(height: 24),
+      SizedBox(width: double.infinity, height: 50, child: ElevatedButton(
+        style: ElevatedButton.styleFrom(backgroundColor: Colors.grey[800]),
+        onPressed: uploading ? null : () async {
+          final p = isVideo
+            ? await ImagePicker().pickVideo(source: ImageSource.gallery)
+            : await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 1080, imageQuality: 80);
+          if (p != null) setState(() { path = p.path; msg = ''; });
+        },
+        child: Text(isVideo ? 'اختار فيديو من الهاتف' : 'اختار تصويرة من الهاتف',
+          style: const TextStyle(color: Colors.white, fontSize: 16)))),
+      const SizedBox(height: 16),
+      TextField(controller: caption, style: const TextStyle(color: Colors.white),
+        decoration: const InputDecoration(hintText: 'اكتب وصف...', hintStyle: TextStyle(color: Colors.grey),
+          enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: Colors.grey)),
+          focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: Colors.purple)))),
+      const SizedBox(height: 24),
+      if (uploading) ...[
+        const LinearProgressIndicator(color: Colors.purpleAccent),
+        const SizedBox(height: 8),
+        const Text('كيترفع ل Cloudinary، تسنى شوية...', style: TextStyle(color: Colors.white)),
+        const SizedBox(height: 16)],
+      SizedBox(width: double.infinity, height: 50, child: ElevatedButton(
+        style: ElevatedButton.styleFrom(backgroundColor: Colors.purple),
+        onPressed: uploading ? null : publish,
+        child: const Text('انشر', style: TextStyle(color: Colors.white, fontSize: 18)))),
+      if (msg.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 20),
+        child: Text(msg, textAlign: TextAlign.center, style: const TextStyle(color: Colors.greenAccent, fontSize: 15))),
+    ])));
+}
