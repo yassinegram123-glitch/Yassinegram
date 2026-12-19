@@ -170,6 +170,28 @@ class _SearchPageState extends State<SearchPage> {
     ]));
 }
 
+class ProfileStats extends StatelessWidget {
+  final String uid;
+  const ProfileStats({super.key, required this.uid});
+  Widget stat(String n, String label) => Column(children: [
+    Text(n, style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
+    Text(label, style: const TextStyle(color: Colors.grey))]);
+  @override Widget build(BuildContext c) => Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+    StreamBuilder<QuerySnapshot>(
+      stream: FirebaseFirestore.instance.collection('reels').where('uid', isEqualTo: uid).snapshots(),
+      builder: (c, s) => stat('${s.data?.docs.length ?? 0}', 'منشور')),
+    StreamBuilder<QuerySnapshot>(
+      stream: FirebaseFirestore.instance.collection('users').where('following', arrayContains: uid).snapshots(),
+      builder: (c, s) => stat('${s.data?.docs.length ?? 0}', 'متابع')),
+    StreamBuilder<DocumentSnapshot>(
+      stream: FirebaseFirestore.instance.collection('users').doc(uid).snapshots(),
+      builder: (c, s) {
+        final d = s.data?.data() as Map<String, dynamic>?;
+        return stat('${(d?['following'] as List?)?.length ?? 0}', 'كيتبع');
+      }),
+  ]);
+}
+
 class PostsGrid extends StatelessWidget {
   final String uid;
   const PostsGrid({super.key, required this.uid});
@@ -182,6 +204,7 @@ class PostsGrid extends StatelessWidget {
       docs.sort((a, b) => ((b.data() as Map)['createdAt'] ?? 0).compareTo((a.data() as Map)['createdAt'] ?? 0));
       if (docs.isEmpty) return const Padding(padding: EdgeInsets.all(32),
         child: Center(child: Text('باقي ما نشر حتى ريل ولا تصويرة', style: TextStyle(color: Colors.grey, fontSize: 15))));
+      final mine = uid == FirebaseAuth.instance.currentUser!.uid;
       return GridView.builder(shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
         padding: const EdgeInsets.all(2), itemCount: docs.length,
         gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
@@ -189,13 +212,23 @@ class PostsGrid extends StatelessWidget {
         itemBuilder: (c, i) {
           final d = docs[i].data() as Map<String, dynamic>;
           final type = d['type'] as String? ?? 'video';
-          final reel = Reel(d['username'] ?? '', d['caption'] ?? '', d['url'] ?? '', type);
+          final reel = Reel(docs[i].id, d['username'] ?? '', d['caption'] ?? '', d['url'] ?? '', type);
           return GestureDetector(
             onTap: () => Navigator.push(c, MaterialPageRoute(
               builder: (_) => Scaffold(backgroundColor: Colors.black,
                 appBar: AppBar(backgroundColor: Colors.black, foregroundColor: Colors.white,
                   title: Text('@${reel.user}')),
                 body: VideoReel(reel: reel)))),
+            onLongPress: !mine ? null : () async {
+              final yes = await showDialog<bool>(context: c, builder: (c) => AlertDialog(
+                backgroundColor: Colors.grey[900],
+                title: const Text('مسح المنشور', style: TextStyle(color: Colors.white)),
+                content: const Text('متأكد بغيتي تمسح هاد المنشور؟', style: TextStyle(color: Colors.white70)),
+                actions: [TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('إلغاء')),
+                  TextButton(onPressed: () => Navigator.pop(c, true),
+                    child: const Text('مسح', style: TextStyle(color: Colors.redAccent)))]));
+              if (yes == true) await FirebaseFirestore.instance.collection('reels').doc(docs[i].id).delete();
+            },
             child: Stack(fit: StackFit.expand, children: [
               Image.network(thumbUrl(reel.url, type), fit: BoxFit.cover,
                 errorBuilder: (_, __, ___) => Container(color: Colors.grey[900],
@@ -210,14 +243,34 @@ class PostsGrid extends StatelessWidget {
 class UserProfilePage extends StatelessWidget {
   final String uid, username; final String? photo;
   const UserProfilePage({super.key, required this.uid, required this.username, this.photo});
-  @override Widget build(BuildContext c) => Scaffold(backgroundColor: Colors.black,
-    appBar: AppBar(backgroundColor: Colors.black, foregroundColor: Colors.white, title: Text('@$username')),
-    body: ListView(children: [
-      const SizedBox(height: 24), Center(child: avatar(photo, 45)), const SizedBox(height: 12),
-      Center(child: Text('@$username', style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold))),
-      const SizedBox(height: 24),
-      PostsGrid(uid: uid),
-    ]));
+  @override Widget build(BuildContext c) {
+    final myUid = FirebaseAuth.instance.currentUser!.uid;
+    return Scaffold(backgroundColor: Colors.black,
+      appBar: AppBar(backgroundColor: Colors.black, foregroundColor: Colors.white, title: Text('@$username')),
+      body: ListView(children: [
+        const SizedBox(height: 24), Center(child: avatar(photo, 45)), const SizedBox(height: 12),
+        Center(child: Text('@$username', style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold))),
+        const SizedBox(height: 20),
+        ProfileStats(uid: uid),
+        const SizedBox(height: 20),
+        if (uid != myUid) Padding(padding: const EdgeInsets.symmetric(horizontal: 24),
+          child: StreamBuilder<DocumentSnapshot>(
+            stream: FirebaseFirestore.instance.collection('users').doc(myUid).snapshots(),
+            builder: (c, s) {
+              final d = s.data?.data() as Map<String, dynamic>?;
+              final following = ((d?['following'] as List?) ?? []).contains(uid);
+              return SizedBox(height: 46, child: ElevatedButton(
+                style: ElevatedButton.styleFrom(backgroundColor: following ? Colors.grey[800] : Colors.purple),
+                onPressed: () => FirebaseFirestore.instance.collection('users').doc(myUid).set({
+                  'following': following ? FieldValue.arrayRemove([uid]) : FieldValue.arrayUnion([uid])
+                }, SetOptions(merge: true)),
+                child: Text(following ? 'كتبعو، ضغط باش تحيد المتابعة' : 'تبعو',
+                  style: const TextStyle(color: Colors.white, fontSize: 16))));
+            })),
+        const SizedBox(height: 24),
+        PostsGrid(uid: uid),
+      ]));
+  }
 }
 
 class PublishPage extends StatefulWidget {
@@ -236,10 +289,10 @@ class _PublishPageState extends State<PublishPage> {
       final d = await myData();
       await FirebaseFirestore.instance.collection('reels').add({'uid': uid,
         'username': d['username'] ?? '', 'caption': caption.text.trim(),
-        'url': url, 'type': isVideo ? 'video' : 'image',
+        'url': url, 'type': isVideo ? 'video' : 'image', 'likes': [],
         'createdAt': DateTime.now().millisecondsSinceEpoch});
       if (mounted) setState(() { uploading = false; path = null; caption.clear();
-        msg = isVideo ? 'تنشر الريل، غادي تلقاه في الرئيسية والبروفيل' : 'تنشرات التصويرة، غادي تلقاها في الرئيسية والبروفيل'; });
+        msg = 'تنشر، غادي تلقاه في الرئيسية والبروفيل'; });
     } catch (e) {
       if (mounted) setState(() { uploading = false; msg = 'وقع مشكل في الرفع: $e'; });
     }
@@ -372,12 +425,12 @@ class _LoginPageState extends State<LoginPage> {
 }
 
 class Reel {
-  final String user, caption, url, type;
-  const Reel(this.user, this.caption, this.url, [this.type = 'video']);
+  final String id, user, caption, url, type;
+  const Reel(this.id, this.user, this.caption, this.url, [this.type = 'video']);
 }
 const sampleReels = [
-  Reel('Sara', 'فيديو تجريبي', 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerJoyrides.mp4'),
-  Reel('Omar', 'ريل آخر', 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4'),
+  Reel('', 'Sara', 'فيديو تجريبي', 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerJoyrides.mp4'),
+  Reel('', 'Omar', 'ريل آخر', 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4'),
 ];
 
 class ReelsPage extends StatelessWidget {
@@ -391,7 +444,7 @@ class ReelsPage extends StatelessWidget {
           if (s.hasData) {
             all.insertAll(0, s.data!.docs.map((doc) {
               final d = doc.data() as Map<String, dynamic>;
-              return Reel(d['username'] ?? '', d['caption'] ?? '', d['url'] ?? '', d['type'] ?? 'video');
+              return Reel(doc.id, d['username'] ?? '', d['caption'] ?? '', d['url'] ?? '', d['type'] ?? 'video');
             }));
           }
           return PageView.builder(scrollDirection: Axis.vertical, itemCount: all.length,
@@ -411,12 +464,54 @@ class ReelsPage extends StatelessWidget {
     ]));
 }
 
+void showComments(BuildContext c, String postId) {
+  final ctrl = TextEditingController();
+  showModalBottomSheet(context: c, isScrollControlled: true, backgroundColor: Colors.grey[900],
+    builder: (c) => Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.of(c).viewInsets.bottom),
+      child: SizedBox(height: 520, child: Column(children: [
+        const Padding(padding: EdgeInsets.all(16),
+          child: Text('التعليقات', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold))),
+        Expanded(child: StreamBuilder<QuerySnapshot>(
+          stream: FirebaseFirestore.instance.collection('reels').doc(postId)
+              .collection('comments').orderBy('createdAt').snapshots(),
+          builder: (c, s) {
+            if (!s.hasData) return const Center(child: CircularProgressIndicator(color: Colors.white));
+            if (s.data!.docs.isEmpty) return const Center(
+              child: Text('باقي ما كاين حتى تعليق، كن أول واحد', style: TextStyle(color: Colors.grey)));
+            return ListView.builder(itemCount: s.data!.docs.length, itemBuilder: (c, i) {
+              final d = s.data!.docs[i].data() as Map<String, dynamic>;
+              return ListTile(leading: avatar(d['photo'], 18),
+                title: Text('@${d['username'] ?? ''}',
+                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14)),
+                subtitle: Text(d['text'] ?? '', style: const TextStyle(color: Colors.white70)));
+            });
+          }))),
+        Padding(padding: const EdgeInsets.all(12), child: Row(children: [
+          Expanded(child: TextField(controller: ctrl, style: const TextStyle(color: Colors.white),
+            decoration: InputDecoration(hintText: 'اكتب تعليق...', hintStyle: const TextStyle(color: Colors.grey),
+              filled: true, fillColor: Colors.grey[800],
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: BorderSide.none)))),
+          IconButton(icon: const Icon(Icons.send, color: Colors.purpleAccent), onPressed: () async {
+            final text = ctrl.text.trim();
+            if (text.isEmpty) return;
+            ctrl.clear();
+            final d = await myData();
+            await FirebaseFirestore.instance.collection('reels').doc(postId).collection('comments').add({
+              'uid': FirebaseAuth.instance.currentUser!.uid,
+              'username': d['username'] ?? '', 'photo': d['photo'], 'text': text,
+              'createdAt': DateTime.now().millisecondsSinceEpoch});
+          }),
+        ])),
+      ]))));
+}
+
 class VideoReel extends StatefulWidget {
   final Reel reel; const VideoReel({super.key, required this.reel});
   @override State<VideoReel> createState() => _VideoReelState();
 }
 class _VideoReelState extends State<VideoReel> {
-  VideoPlayerController? controller; bool liked = false; int likes = 0;
+  VideoPlayerController? controller;
   @override void initState() { super.initState();
     if (widget.reel.type == 'video') {
       controller = VideoPlayerController.networkUrl(Uri.parse(widget.reel.url));
@@ -424,25 +519,53 @@ class _VideoReelState extends State<VideoReel> {
     }
   }
   @override void dispose() { controller?.dispose(); super.dispose(); }
-  @override Widget build(BuildContext c) => Stack(fit: StackFit.expand, children: [
-    if (widget.reel.type == 'image')
-      Image.network(widget.reel.url, fit: BoxFit.contain)
-    else if (controller != null && controller!.value.isInitialized)
-      FittedBox(fit: BoxFit.contain, child: SizedBox(width: controller!.value.size.width,
-        height: controller!.value.size.height, child: VideoPlayer(controller!)))
-    else const Center(child: CircularProgressIndicator(color: Colors.white)),
-    if (widget.reel.type == 'video') GestureDetector(onTap: () => setState(() =>
-      controller!.value.isPlaying ? controller!.pause() : controller!.play())),
-    Positioned(left: 16, bottom: 32, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text('@${widget.reel.user}', style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold)),
-      const SizedBox(height: 6),
-      Text(widget.reel.caption, style: const TextStyle(color: Colors.white, fontSize: 15))])),
-    Positioned(right: 16, bottom: 32, child: Column(children: [
-      IconButton(icon: Icon(liked ? Icons.favorite : Icons.favorite_border,
-        color: liked ? Colors.red : Colors.white, size: 36),
-        onPressed: () => setState(() { liked = !liked; likes += liked ? 1 : -1; })),
-      Text('$likes', style: const TextStyle(color: Colors.white))])),
-  ]);
+  @override Widget build(BuildContext c) {
+    final myUid = FirebaseAuth.instance.currentUser!.uid;
+    return Stack(fit: StackFit.expand, children: [
+      if (widget.reel.type == 'image')
+        Image.network(widget.reel.url, fit: BoxFit.contain)
+      else if (controller != null && controller!.value.isInitialized)
+        FittedBox(fit: BoxFit.contain, child: SizedBox(width: controller!.value.size.width,
+          height: controller!.value.size.height, child: VideoPlayer(controller!)))
+      else const Center(child: CircularProgressIndicator(color: Colors.white)),
+      if (widget.reel.type == 'video') GestureDetector(onTap: () => setState(() =>
+        controller!.value.isPlaying ? controller!.pause() : controller!.play())),
+      Positioned(left: 16, bottom: 32, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('@${widget.reel.user}', style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 6),
+        Text(widget.reel.caption, style: const TextStyle(color: Colors.white, fontSize: 15))])),
+      Positioned(right: 16, bottom: 32, child: Column(children: [
+        if (widget.reel.id.isEmpty) ...[
+          const Icon(Icons.favorite_border, color: Colors.white, size: 36),
+          const Text('0', style: TextStyle(color: Colors.white)),
+        ] else ...[
+          StreamBuilder<DocumentSnapshot>(
+            stream: FirebaseFirestore.instance.collection('reels').doc(widget.reel.id).snapshots(),
+            builder: (c, s) {
+              final d = s.data?.data() as Map<String, dynamic>?;
+              final likes = ((d?['likes'] as List?) ?? []);
+              final liked = likes.contains(myUid);
+              return Column(children: [
+                IconButton(icon: Icon(liked ? Icons.favorite : Icons.favorite_border,
+                  color: liked ? Colors.red : Colors.white, size: 36),
+                  onPressed: () => FirebaseFirestore.instance.collection('reels').doc(widget.reel.id).set({
+                    'likes': liked ? FieldValue.arrayRemove([myUid]) : FieldValue.arrayUnion([myUid])
+                  }, SetOptions(merge: true))),
+                Text('${likes.length}', style: const TextStyle(color: Colors.white)),
+              ]);
+            }),
+          const SizedBox(height: 14),
+          IconButton(icon: const Icon(Icons.mode_comment_outlined, color: Colors.white, size: 34),
+            onPressed: () => showComments(c, widget.reel.id)),
+          StreamBuilder<QuerySnapshot>(
+            stream: FirebaseFirestore.instance.collection('reels').doc(widget.reel.id)
+                .collection('comments').snapshots(),
+            builder: (c, s) => Text('${s.data?.docs.length ?? 0}',
+              style: const TextStyle(color: Colors.white))),
+        ],
+      ])),
+    ]);
+  }
 }
 
 class MyProfilePage extends StatelessWidget {
@@ -475,11 +598,12 @@ class MyProfilePage extends StatelessWidget {
             const SizedBox(height: 12),
             Center(child: Text('@$username', style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold))),
             Center(child: Text(user.email ?? user.phoneNumber ?? '', style: const TextStyle(color: Colors.grey))),
-            const SizedBox(height: 8),
-            const Center(child: Text('ضغط على التصويرة باش تبدلها', style: TextStyle(color: Colors.grey, fontSize: 13))),
+            const SizedBox(height: 16),
+            ProfileStats(uid: user.uid),
             const SizedBox(height: 20),
             const Padding(padding: EdgeInsets.symmetric(horizontal: 16),
-              child: Text('الريلات والتصاور ديالي', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16))),
+              child: Text('الريلات والتصاور ديالي، ضغط مطولا على أي واحد باش تمسحو',
+                style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15))),
             const SizedBox(height: 10),
             PostsGrid(uid: user.uid),
             const SizedBox(height: 24),
