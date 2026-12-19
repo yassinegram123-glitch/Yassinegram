@@ -458,3 +458,44 @@ class _LoginPageState extends State<LoginPage> {
         child: Text(msg, textAlign: TextAlign.center, style: const TextStyle(color: Colors.redAccent, fontSize: 15))),
     ]))));
 }
+void showComments(BuildContext c, String postId) {
+  final ctrl = TextEditingController();
+  showModalBottomSheet(context: c, isScrollControlled: true, backgroundColor: Colors.grey[900],
+    builder: (c) => Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.of(c).viewInsets.bottom),
+      child: SizedBox(height: 520, child: Column(children: [
+        const Padding(padding: EdgeInsets.all(16),
+          child: Text('التعليقات', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold))),
+        Expanded(child: StreamBuilder<QuerySnapshot>(
+          stream: FirebaseFirestore.instance.collection('reels').doc(postId)
+              .collection('comments').orderBy('createdAt').snapshots(),
+          builder: (c, s) {
+            if (!s.hasData) return const Center(child: CircularProgressIndicator(color: Colors.white));
+            if (s.data!.docs.isEmpty) return const Center(
+              child: Text('باقي ما كاين حتى تعليق، كن أول واحد', style: TextStyle(color: Colors.grey)));
+            return ListView.builder(itemCount: s.data!.docs.length, itemBuilder: (c, i) {
+              final d = s.data!.docs[i].data() as Map<String, dynamic>;
+              return ListTile(leading: avatar(d['photo'], 18),
+                title: Text('@${d['username'] ?? ''}',
+                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14)),
+                subtitle: Text(d['text'] ?? '', style: const TextStyle(color: Colors.white70)));
+            });
+          })), 
+        Padding(padding: const EdgeInsets.all(12), child: Row(children: [
+          Expanded(child: TextField(controller: ctrl, style: const TextStyle(color: Colors.white),
+            decoration: InputDecoration(hintText: 'اكتب تعليق...', hintStyle: const TextStyle(color: Colors.grey),
+              filled: true, fillColor: Colors.grey[800],
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: BorderSide.none)))),
+          IconButton(icon: const Icon(Icons.send, color: Colors.purpleAccent), onPressed: () async {
+            final text = ctrl.text.trim();
+            if (text.isEmpty) return;
+            ctrl.clear();
+            final d = await myData();
+            await FirebaseFirestore.instance.collection('reels').doc(postId).collection('comments').add({
+              'uid': FirebaseAuth.instance.currentUser!.uid,
+              'username': d['username'] ?? '', 'photo': d['photo'], 'text': text,
+              'createdAt': DateTime.now().millisecondsSinceEpoch});
+          }),
+        ])),
+      ]))));
+}
