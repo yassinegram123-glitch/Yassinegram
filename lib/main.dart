@@ -499,3 +499,64 @@ void showComments(BuildContext c, String postId) {
         ])),
       ]))));
 }
+class VideoReel extends StatefulWidget {
+  final Reel reel; const VideoReel({super.key, required this.reel});
+  @override State<VideoReel> createState() => _VideoReelState();
+}
+class _VideoReelState extends State<VideoReel> {
+  VideoPlayerController? controller;
+  @override void initState() { super.initState();
+    if (widget.reel.type == 'video') {
+      controller = VideoPlayerController.networkUrl(Uri.parse(widget.reel.url));
+      controller!.initialize().then((_) { controller!.setLooping(true); controller!.play(); if (mounted) setState(() {}); });
+    }
+  }
+  @override void dispose() { controller?.dispose(); super.dispose(); }
+  @override Widget build(BuildContext c) {
+    final myUid = FirebaseAuth.instance.currentUser!.uid;
+    return Stack(fit: StackFit.expand, children: [
+      if (widget.reel.type == 'image')
+        Image.network(widget.reel.url, fit: BoxFit.contain)
+      else if (controller != null && controller!.value.isInitialized)
+        FittedBox(fit: BoxFit.contain, child: SizedBox(width: controller!.value.size.width,
+          height: controller!.value.size.height, child: VideoPlayer(controller!)))
+      else const Center(child: CircularProgressIndicator(color: Colors.white)),
+      if (widget.reel.type == 'video') GestureDetector(onTap: () => setState(() =>
+        controller!.value.isPlaying ? controller!.pause() : controller!.play())),
+      Positioned(left: 16, bottom: 32, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('@${widget.reel.user}', style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 6),
+        Text(widget.reel.caption, style: const TextStyle(color: Colors.white, fontSize: 15))])),
+      Positioned(right: 16, bottom: 32, child: Column(children: [
+        if (widget.reel.id.isEmpty) ...[
+          const Icon(Icons.favorite_border, color: Colors.white, size: 36),
+          const Text('0', style: TextStyle(color: Colors.white)),
+        ] else ...[
+          StreamBuilder<DocumentSnapshot>(
+            stream: FirebaseFirestore.instance.collection('reels').doc(widget.reel.id).snapshots(),
+            builder: (c, s) {
+              final d = s.data?.data() as Map<String, dynamic>?;
+              final likes = ((d?['likes'] as List?) ?? []);
+              final liked = likes.contains(myUid);
+              return Column(children: [
+                IconButton(icon: Icon(liked ? Icons.favorite : Icons.favorite_border,
+                  color: liked ? Colors.red : Colors.white, size: 36),
+                  onPressed: () => FirebaseFirestore.instance.collection('reels').doc(widget.reel.id).set({
+                    'likes': liked ? FieldValue.arrayRemove([myUid]) : FieldValue.arrayUnion([myUid])
+                  }, SetOptions(merge: true))),
+                Text('${likes.length}', style: const TextStyle(color: Colors.white)),
+              ]);
+            }),
+          const SizedBox(height: 14),
+          IconButton(icon: const Icon(Icons.mode_comment_outlined, color: Colors.white, size: 34),
+            onPressed: () => showComments(c, widget.reel.id)),
+          StreamBuilder<QuerySnapshot>(
+            stream: FirebaseFirestore.instance.collection('reels').doc(widget.reel.id)
+                .collection('comments').snapshots(),
+            builder: (c, s) => Text('${s.data?.docs.length ?? 0}',
+              style: const TextStyle(color: Colors.white))),
+        ],
+      ])),
+    ]);
+  }
+}
