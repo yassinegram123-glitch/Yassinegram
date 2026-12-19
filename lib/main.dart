@@ -17,20 +17,16 @@ Future<void> main() async {
   runApp(const MyApp());
 }
 
-Future<String> uploadToCloudinary(String path) async {
+Future<String> uploadToCloudinary(String path, bool isVideo) async {
   const cloudName = 'u5edjjxu';
   const uploadPreset = 'app_uploads';
-  final file = File(path);
   final boundary = '----dart${DateTime.now().millisecondsSinceEpoch}';
-  final req = await HttpClient().postUrl(
-    Uri.parse('https://api.cloudinary.com/v1_1/$cloudName/video/upload'));
+  final req = await HttpClient().postUrl(Uri.parse(
+    'https://api.cloudinary.com/v1_1/$cloudName/${isVideo ? 'video' : 'image'}/upload'));
   req.headers.set('Content-Type', 'multipart/form-data; boundary=$boundary');
-  void field(String name, String value) {
-    req.write('--$boundary\r\nContent-Disposition: form-data; name="$name"\r\n\r\n$value\r\n');
-  }
-  field('upload_preset', uploadPreset);
-  req.write('--$boundary\r\nContent-Disposition: form-data; name="file"; filename="reel.mp4"\r\nContent-Type: video/mp4\r\n\r\n');
-  await req.addStream(file.openRead());
+  req.write('--$boundary\r\nContent-Disposition: form-data; name="upload_preset"\r\n\r\n$uploadPreset\r\n');
+  req.write('--$boundary\r\nContent-Disposition: form-data; name="file"; filename="${isVideo ? 'reel.mp4' : 'photo.jpg'}"\r\nContent-Type: ${isVideo ? 'video/mp4' : 'image/jpeg'}\r\n\r\n');
+  await req.addStream(File(path).openRead());
   req.write('\r\n--$boundary--\r\n');
   final res = await req.close();
   final body = await res.transform(utf8.decoder).join();
@@ -39,6 +35,12 @@ Future<String> uploadToCloudinary(String path) async {
     throw Exception(data['error']?['message'] ?? body);
   }
   return data['secure_url'] as String;
+}
+
+String thumbUrl(String url, String type) {
+  if (type == 'image') return url.replaceFirst('/image/upload/', '/image/upload/w_400,h_600,c_fill,q_auto/');
+  return url.replaceFirst('/video/upload/', '/video/upload/so_0,w_400,h_600,c_fill,q_auto/')
+      .replaceAll(RegExp(r'\.(mp4|mov|webm)$'), '.jpg');
 }
 
 Future<void> pickProfilePhoto() async {
@@ -162,26 +164,59 @@ class _SearchPageState extends State<SearchPage> {
             return ListTile(leading: avatar(d['photo'], 24),
               title: Text('@${d['username']}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
               onTap: () => Navigator.push(c, MaterialPageRoute(
-                builder: (_) => UserProfilePage(username: d['username'] ?? '', photo: d['photo']))));
+                builder: (_) => UserProfilePage(uid: users[i].id, username: d['username'] ?? '', photo: d['photo']))));
           });
         })),
     ]));
 }
 
+class PostsGrid extends StatelessWidget {
+  final String uid;
+  const PostsGrid({super.key, required this.uid});
+  @override Widget build(BuildContext c) => StreamBuilder<QuerySnapshot>(
+    stream: FirebaseFirestore.instance.collection('reels').where('uid', isEqualTo: uid).snapshots(),
+    builder: (c, s) {
+      if (!s.hasData) return const Padding(padding: EdgeInsets.all(24),
+        child: Center(child: CircularProgressIndicator(color: Colors.white)));
+      final docs = [...s.data!.docs];
+      docs.sort((a, b) => ((b.data() as Map)['createdAt'] ?? 0).compareTo((a.data() as Map)['createdAt'] ?? 0));
+      if (docs.isEmpty) return const Padding(padding: EdgeInsets.all(32),
+        child: Center(child: Text('باقي ما نشر حتى ريل ولا تصويرة', style: TextStyle(color: Colors.grey, fontSize: 15))));
+      return GridView.builder(shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(2), itemCount: docs.length,
+        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: 3, crossAxisSpacing: 2, mainAxisSpacing: 2, childAspectRatio: 0.7),
+        itemBuilder: (c, i) {
+          final d = docs[i].data() as Map<String, dynamic>;
+          final type = d['type'] as String? ?? 'video';
+          final reel = Reel(d['username'] ?? '', d['caption'] ?? '', d['url'] ?? '', type);
+          return GestureDetector(
+            onTap: () => Navigator.push(c, MaterialPageRoute(
+              builder: (_) => Scaffold(backgroundColor: Colors.black,
+                appBar: AppBar(backgroundColor: Colors.black, foregroundColor: Colors.white,
+                  title: Text('@${reel.user}')),
+                body: VideoReel(reel: reel)))),
+            child: Stack(fit: StackFit.expand, children: [
+              Image.network(thumbUrl(reel.url, type), fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => Container(color: Colors.grey[900],
+                  child: const Icon(Icons.broken_image, color: Colors.grey))),
+              if (type == 'video') const Positioned(top: 6, right: 6,
+                child: Icon(Icons.play_arrow, color: Colors.white, size: 20)),
+            ]));
+        });
+    });
+}
+
 class UserProfilePage extends StatelessWidget {
-  final String username; final String? photo;
-  const UserProfilePage({super.key, required this.username, this.photo});
+  final String uid, username; final String? photo;
+  const UserProfilePage({super.key, required this.uid, required this.username, this.photo});
   @override Widget build(BuildContext c) => Scaffold(backgroundColor: Colors.black,
     appBar: AppBar(backgroundColor: Colors.black, foregroundColor: Colors.white, title: Text('@$username')),
-    body: Column(children: [
+    body: ListView(children: [
       const SizedBox(height: 24), Center(child: avatar(photo, 45)), const SizedBox(height: 12),
-      Text('@$username', style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold)),
+      Center(child: Text('@$username', style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold))),
       const SizedBox(height: 24),
-      const Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
-        Column(children: [Text('0', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)), Text('Reels', style: TextStyle(color: Colors.grey))]),
-        Column(children: [Text('0', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)), Text('Followers', style: TextStyle(color: Colors.grey))]),
-        Column(children: [Text('0', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)), Text('Following', style: TextStyle(color: Colors.grey))]),
-      ]),
+      PostsGrid(uid: uid),
     ]));
 }
 
@@ -191,41 +226,58 @@ class PublishPage extends StatefulWidget {
 }
 class _PublishPageState extends State<PublishPage> {
   final caption = TextEditingController();
-  String? path; bool uploading = false; String msg = '';
+  String? path; bool isVideo = true, uploading = false; String msg = '';
   Future<void> publish() async {
-    if (path == null) { setState(() => msg = 'اختار فيديو أولا'); return; }
+    if (path == null) { setState(() => msg = isVideo ? 'اختار فيديو أولا' : 'اختار تصويرة أولا'); return; }
     setState(() { uploading = true; msg = ''; });
     try {
       final uid = FirebaseAuth.instance.currentUser!.uid;
-      final url = await uploadToCloudinary(path!);
+      final url = await uploadToCloudinary(path!, isVideo);
       final d = await myData();
       await FirebaseFirestore.instance.collection('reels').add({'uid': uid,
         'username': d['username'] ?? '', 'caption': caption.text.trim(),
-        'url': url, 'createdAt': DateTime.now().millisecondsSinceEpoch});
-      if (mounted) setState(() { uploading = false; path = null; caption.clear(); msg = 'تنشر الريل، شوفو في الرئيسية'; });
+        'url': url, 'type': isVideo ? 'video' : 'image',
+        'createdAt': DateTime.now().millisecondsSinceEpoch});
+      if (mounted) setState(() { uploading = false; path = null; caption.clear();
+        msg = isVideo ? 'تنشر الريل، غادي تلقاه في الرئيسية والبروفيل' : 'تنشرات التصويرة، غادي تلقاها في الرئيسية والبروفيل'; });
     } catch (e) {
       if (mounted) setState(() { uploading = false; msg = 'وقع مشكل في الرفع: $e'; });
     }
   }
   @override Widget build(BuildContext c) => Scaffold(backgroundColor: Colors.black,
-    appBar: AppBar(backgroundColor: Colors.black, foregroundColor: Colors.white, title: const Text('نشر ريل')),
-    body: Padding(padding: const EdgeInsets.all(24), child: Column(children: [
-      const SizedBox(height: 20),
-      Icon(path == null ? Icons.video_library_outlined : Icons.check_circle,
+    appBar: AppBar(backgroundColor: Colors.black, foregroundColor: Colors.white, title: const Text('نشر')),
+    body: SingleChildScrollView(padding: const EdgeInsets.all(24), child: Column(children: [
+      Row(children: [
+        Expanded(child: ElevatedButton(
+          style: ElevatedButton.styleFrom(backgroundColor: isVideo ? Colors.purple : Colors.grey[800]),
+          onPressed: uploading ? null : () => setState(() { isVideo = true; path = null; msg = ''; }),
+          child: const Text('فيديو / ريل', style: TextStyle(color: Colors.white)))),
+        const SizedBox(width: 12),
+        Expanded(child: ElevatedButton(
+          style: ElevatedButton.styleFrom(backgroundColor: !isVideo ? Colors.purple : Colors.grey[800]),
+          onPressed: uploading ? null : () => setState(() { isVideo = false; path = null; msg = ''; }),
+          child: const Text('تصويرة', style: TextStyle(color: Colors.white)))),
+      ]),
+      const SizedBox(height: 24),
+      Icon(path == null ? (isVideo ? Icons.video_library_outlined : Icons.photo_outlined) : Icons.check_circle,
         color: path == null ? Colors.white70 : Colors.green, size: 80),
       const SizedBox(height: 16),
-      Text(path == null ? 'ما اخترتي حتى فيديو' : 'الفيديو جاهز للنشر', style: const TextStyle(color: Colors.white, fontSize: 16)),
+      Text(path == null ? (isVideo ? 'ما اخترتي حتى فيديو' : 'ما اخترتي حتى تصويرة') : 'جاهز للنشر',
+        style: const TextStyle(color: Colors.white, fontSize: 16)),
       const SizedBox(height: 24),
       SizedBox(width: double.infinity, height: 50, child: ElevatedButton(
         style: ElevatedButton.styleFrom(backgroundColor: Colors.grey[800]),
         onPressed: uploading ? null : () async {
-          final p = await ImagePicker().pickVideo(source: ImageSource.gallery);
+          final p = isVideo
+            ? await ImagePicker().pickVideo(source: ImageSource.gallery)
+            : await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 1080, imageQuality: 80);
           if (p != null) setState(() { path = p.path; msg = ''; });
         },
-        child: const Text('اختار فيديو من الهاتف', style: TextStyle(color: Colors.white, fontSize: 16)))),
+        child: Text(isVideo ? 'اختار فيديو من الهاتف' : 'اختار تصويرة من الهاتف',
+          style: const TextStyle(color: Colors.white, fontSize: 16)))),
       const SizedBox(height: 16),
       TextField(controller: caption, style: const TextStyle(color: Colors.white),
-        decoration: const InputDecoration(hintText: 'اكتب وصف للريل...', hintStyle: TextStyle(color: Colors.grey),
+        decoration: const InputDecoration(hintText: 'اكتب وصف...', hintStyle: TextStyle(color: Colors.grey),
           enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: Colors.grey)),
           focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: Colors.purple)))),
       const SizedBox(height: 24),
@@ -319,7 +371,10 @@ class _LoginPageState extends State<LoginPage> {
     ]))));
 }
 
-class Reel { final String user, caption, url; const Reel(this.user, this.caption, this.url); }
+class Reel {
+  final String user, caption, url, type;
+  const Reel(this.user, this.caption, this.url, [this.type = 'video']);
+}
 const sampleReels = [
   Reel('Sara', 'فيديو تجريبي', 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerJoyrides.mp4'),
   Reel('Omar', 'ريل آخر', 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4'),
@@ -336,7 +391,7 @@ class ReelsPage extends StatelessWidget {
           if (s.hasData) {
             all.insertAll(0, s.data!.docs.map((doc) {
               final d = doc.data() as Map<String, dynamic>;
-              return Reel(d['username'] ?? '', d['caption'] ?? '', d['url'] ?? '');
+              return Reel(d['username'] ?? '', d['caption'] ?? '', d['url'] ?? '', d['type'] ?? 'video');
             }));
           }
           return PageView.builder(scrollDirection: Axis.vertical, itemCount: all.length,
@@ -361,19 +416,23 @@ class VideoReel extends StatefulWidget {
   @override State<VideoReel> createState() => _VideoReelState();
 }
 class _VideoReelState extends State<VideoReel> {
-  late VideoPlayerController controller; bool liked = false; int likes = 0;
+  VideoPlayerController? controller; bool liked = false; int likes = 0;
   @override void initState() { super.initState();
-    controller = VideoPlayerController.networkUrl(Uri.parse(widget.reel.url));
-    controller.initialize().then((_) { controller.setLooping(true); controller.play(); if (mounted) setState(() {}); });
+    if (widget.reel.type == 'video') {
+      controller = VideoPlayerController.networkUrl(Uri.parse(widget.reel.url));
+      controller!.initialize().then((_) { controller!.setLooping(true); controller!.play(); if (mounted) setState(() {}); });
+    }
   }
-  @override void dispose() { controller.dispose(); super.dispose(); }
+  @override void dispose() { controller?.dispose(); super.dispose(); }
   @override Widget build(BuildContext c) => Stack(fit: StackFit.expand, children: [
-    if (controller.value.isInitialized)
-      FittedBox(fit: BoxFit.contain, child: SizedBox(width: controller.value.size.width,
-        height: controller.value.size.height, child: VideoPlayer(controller)))
+    if (widget.reel.type == 'image')
+      Image.network(widget.reel.url, fit: BoxFit.contain)
+    else if (controller != null && controller!.value.isInitialized)
+      FittedBox(fit: BoxFit.contain, child: SizedBox(width: controller!.value.size.width,
+        height: controller!.value.size.height, child: VideoPlayer(controller!)))
     else const Center(child: CircularProgressIndicator(color: Colors.white)),
-    GestureDetector(onTap: () => setState(() =>
-      controller.value.isPlaying ? controller.pause() : controller.play())),
+    if (widget.reel.type == 'video') GestureDetector(onTap: () => setState(() =>
+      controller!.value.isPlaying ? controller!.pause() : controller!.play())),
     Positioned(left: 16, bottom: 32, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text('@${widget.reel.user}', style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold)),
       const SizedBox(height: 6),
@@ -418,6 +477,11 @@ class MyProfilePage extends StatelessWidget {
             Center(child: Text(user.email ?? user.phoneNumber ?? '', style: const TextStyle(color: Colors.grey))),
             const SizedBox(height: 8),
             const Center(child: Text('ضغط على التصويرة باش تبدلها', style: TextStyle(color: Colors.grey, fontSize: 13))),
+            const SizedBox(height: 20),
+            const Padding(padding: EdgeInsets.symmetric(horizontal: 16),
+              child: Text('الريلات والتصاور ديالي', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16))),
+            const SizedBox(height: 10),
+            PostsGrid(uid: user.uid),
             const SizedBox(height: 24),
             const Padding(padding: EdgeInsets.symmetric(horizontal: 16),
               child: Text('الإعدادات', style: TextStyle(color: Colors.grey, fontWeight: FontWeight.bold))),
