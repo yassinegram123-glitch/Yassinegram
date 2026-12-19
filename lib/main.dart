@@ -90,7 +90,6 @@ class _HomeShellState extends State<HomeShell> {
           builder: (c, s) => avatar((s.data?.data() as Map<String, dynamic>?)?['photo'], 13))),
       ]));
 }
-
 class StoriesRow extends StatelessWidget {
   const StoriesRow({super.key});
   Future<void> addStory(BuildContext c) async {
@@ -154,4 +153,18 @@ class _SearchPageState extends State<SearchPage> {
         builder: (c, s) {
           if (!s.hasData) return const Center(child: CircularProgressIndicator(color: Colors.white));
           final myUid = FirebaseAuth.instance.currentUser!.uid;
-          final users =
+          final users = s.data!.docs.where((doc) {
+            final name = ((doc.data() as Map<String, dynamic>)['username'] as String? ?? '').toLowerCase();
+            return doc.id != myUid && name.isNotEmpty && (q.isEmpty || name.contains(q));
+          }).toList();
+          if (users.isEmpty) return const Center(child: Text('ما لقينا حتى مستخدم', style: TextStyle(color: Colors.grey, fontSize: 16)));
+          return ListView.builder(itemCount: users.length, itemBuilder: (c, i) {
+            final d = users[i].data() as Map<String, dynamic>;
+            return ListTile(leading: avatar(d['photo'], 24),
+              title: Text('@${d['username']}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+              onTap: () => Navigator.push(c, MaterialPageRoute(
+                builder: (_) => UserProfilePage(uid: users[i].id, username: d['username'] ?? '', photo: d['photo']))));
+          });
+        })),
+    ]));
+}
