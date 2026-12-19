@@ -77,17 +77,21 @@ class HomeShell extends StatefulWidget {
 class _HomeShellState extends State<HomeShell> {
   int index = 0;
   @override Widget build(BuildContext c) => Scaffold(backgroundColor: Colors.black,
-    body: IndexedStack(index: index, children: const [ReelsPage(), SearchPage(), PublishPage(), MyProfilePage()]),
-    bottomNavigationBar: BottomNavigationBar(backgroundColor: Colors.black, type: BottomNavigationBarType.fixed,
-      selectedItemColor: Colors.purpleAccent, unselectedItemColor: Colors.white70,
+    body: IndexedStack(index: index, children: const [
+      FeedPage(), ReelsPage(), PublishPage(), SearchPage(), MyProfilePage()]),
+    bottomNavigationBar: BottomNavigationBar(backgroundColor: Colors.black,
+      type: BottomNavigationBarType.fixed, showSelectedLabels: false,
+      showUnselectedLabels: false, selectedItemColor: Colors.white,
+      unselectedItemColor: Colors.white70,
       currentIndex: index, onTap: (i) => setState(() => index = i),
       items: [
-        const BottomNavigationBarItem(icon: Icon(Icons.home), label: 'الرئيسية'),
-        const BottomNavigationBarItem(icon: Icon(Icons.search), label: 'البحث'),
-        const BottomNavigationBarItem(icon: Icon(Icons.add_box_outlined), label: 'النشر'),
+        const BottomNavigationBarItem(icon: Icon(Icons.home, size: 28), label: 'الرئيسية'),
+        const BottomNavigationBarItem(icon: Icon(Icons.play_circle_outline, size: 28), label: 'الريلات'),
+        const BottomNavigationBarItem(icon: Icon(Icons.add_box_outlined, size: 28), label: 'النشر'),
+        const BottomNavigationBarItem(icon: Icon(Icons.search, size: 28), label: 'البحث'),
         BottomNavigationBarItem(label: 'البروفيل', icon: StreamBuilder<DocumentSnapshot>(
           stream: FirebaseFirestore.instance.collection('users').doc(FirebaseAuth.instance.currentUser!.uid).snapshots(),
-          builder: (c, s) => avatar((s.data?.data() as Map<String, dynamic>?)?['photo'], 13))),
+          builder: (c, s) => avatar((s.data?.data() as Map<String, dynamic>?)?['photo'], 14))),
       ]));
 }
 class StoriesRow extends StatelessWidget {
@@ -660,3 +664,31 @@ class _UsernameSetupPageState extends State<UsernameSetupPage> {
       ElevatedButton(onPressed: saving ? null : save, child: Text(saving ? 'كيتحفظ...' : 'حفظ')),
     ])));
 }
+class FeedPage extends StatelessWidget {
+  const FeedPage({super.key});
+  @override Widget build(BuildContext c) => Scaffold(backgroundColor: Colors.black,
+    appBar: AppBar(backgroundColor: Colors.black, elevation: 0,
+      leading: IconButton(icon: const Icon(Icons.add, color: Colors.white, size: 30),
+        onPressed: () => Navigator.push(c, MaterialPageRoute(builder: (_) => const PublishPage()))),
+      title: const Text('YassineGram', style: TextStyle(color: Colors.white,
+        fontSize: 26, fontWeight: FontWeight.bold, fontStyle: FontStyle.italic)),
+      actions: [IconButton(icon: const Icon(Icons.favorite_border, color: Colors.white, size: 28),
+        onPressed: () => ScaffoldMessenger.of(c).showSnackBar(
+          const SnackBar(content: Text('الإشعارات غادي نزيدوها من بعد'))))]),
+    body: StreamBuilder<QuerySnapshot>(
+      stream: FirebaseFirestore.instance.collection('posts')
+        .orderBy('createdAt', descending: true).snapshots(),
+      builder: (c, s) {
+        if (!s.hasData) return const Center(child: CircularProgressIndicator(color: Colors.white));
+        final docs = s.data!.docs;
+        return ListView(children: [
+          const StoriesRow(),
+          const Divider(color: Colors.white24, height: 1),
+          if (docs.isEmpty) const Padding(padding: EdgeInsets.all(40),
+            child: Text('ما كاين حتى منشور دابا، نشر أول واحد من +',
+              textAlign: TextAlign.center, style: TextStyle(color: Colors.white70))),
+          ...docs.map((d) => PostCard(doc: d)),
+        ]);
+      }));
+}
+String timeAgo(Timestamp? t) {
