@@ -626,3 +626,37 @@ class MyProfilePage extends StatelessWidget {
         }));
   }
 }
+class UsernameGate extends StatelessWidget {
+  const UsernameGate({super.key});
+  @override Widget build(BuildContext c) => StreamBuilder<DocumentSnapshot>(
+    stream: FirebaseFirestore.instance.collection('users').doc(FirebaseAuth.instance.currentUser!.uid).snapshots(),
+    builder: (c, s) {
+      if (!s.hasData) return const Scaffold(body: Center(child: CircularProgressIndicator()));
+      final name = (s.data!.data() as Map<String, dynamic>?)?['username'] as String?;
+      return (name == null || name.isEmpty) ? const UsernameSetupPage() : const HomeShell();
+    });
+}
+
+class UsernameSetupPage extends StatefulWidget {
+  const UsernameSetupPage({super.key});
+  @override State<UsernameSetupPage> createState() => _UsernameSetupPageState();
+}
+class _UsernameSetupPageState extends State<UsernameSetupPage> {
+  final ctrl = TextEditingController(); bool saving = false; String? error;
+  Future<void> save() async {
+    final name = ctrl.text.trim().toLowerCase();
+    if (name.length < 3) { setState(() => error = 'الاسم خاصو يكون 3 حروف على الأقل'); return; }
+    setState(() { saving = true; error = null; });
+    await FirebaseFirestore.instance.collection('users')
+        .doc(FirebaseAuth.instance.currentUser!.uid).set({'username': name}, SetOptions(merge: true));
+  }
+  @override Widget build(BuildContext c) => Scaffold(body: Padding(padding: const EdgeInsets.all(24),
+    child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+      const Text('اختار اسم المستخدم', style: TextStyle(fontSize: 24)),
+      const SizedBox(height: 20),
+      TextField(controller: ctrl, decoration: InputDecoration(
+        labelText: 'Username', errorText: error, border: const OutlineInputBorder())),
+      const SizedBox(height: 20),
+      ElevatedButton(onPressed: saving ? null : save, child: Text(saving ? 'كيتحفظ...' : 'حفظ')),
+    ])));
+}
