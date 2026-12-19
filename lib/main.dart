@@ -692,3 +692,92 @@ class FeedPage extends StatelessWidget {
       }));
 }
 String timeAgo(Timestamp? t) {
+  if (t == null) return '';
+  final d = DateTime.now().difference(t.toDate());
+  if (d.inMinutes < 1) return 'دابا';
+  if (d.inMinutes < 60) return 'قبل ${d.inMinutes} دقيقة';
+  if (d.inHours < 24) return 'قبل ${d.inHours} ساعة';
+  return 'قبل ${d.inDays} يوم';
+}
+
+class PostCard extends StatelessWidget {
+  final QueryDocumentSnapshot doc;
+  const PostCard({super.key, required this.doc});
+  @override Widget build(BuildContext c) {
+    final d = doc.data() as Map<String, dynamic>;
+    final me = FirebaseAuth.instance.currentUser!.uid;
+    final owner = d['ownerUid'] as String? ?? '';
+    final likes = List<String>.from(d['likes'] ?? []);
+    final liked = likes.contains(me);
+    final isVideo = d['type'] == 'video';
+    final img = isVideo ? d['thumb'] : d['url'];
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Padding(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        child: Row(children: [
+          avatar(d['ownerPhoto'], 18), const SizedBox(width: 10),
+          Expanded(child: Text(d['username'] ?? '', style: const TextStyle(
+            color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15))),
+                    if (owner != me) StreamBuilder<DocumentSnapshot>(
+            stream: FirebaseFirestore.instance.collection('users').doc(me).snapshots(),
+            builder: (c, s) {
+              final following = List<String>.from(
+                (s.data?.data() as Map<String, dynamic>?)?['following'] ?? []);
+              final isF = following.contains(owner);
+              return TextButton(
+                style: TextButton.styleFrom(backgroundColor: isF ? Colors.white24 : Colors.blue,
+                  foregroundColor: Colors.white, minimumSize: const Size(80, 32),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8))),
+                onPressed: () {
+                  final users = FirebaseFirestore.instance.collection('users');
+                  users.doc(me).update({'following': isF
+                    ? FieldValue.arrayRemove([owner]) : FieldValue.arrayUnion([owner])});
+                  users.doc(owner).update({'followers': isF
+                    ? FieldValue.arrayRemove([me]) : FieldValue.arrayUnion([me])});
+                },
+                child: Text(isF ? 'Suivi' : 'Suivre'));
+            }),
+          const Icon(Icons.more_vert, color: Colors.white),
+        ])),
+      GestureDetector(
+        onTap: isVideo ? () => Navigator.push(c,
+          MaterialPageRoute(builder: (_) => const ReelsPage())) : null,
+        onDoubleTap: () { if (!liked) doc.reference.update(
+          {'likes': FieldValue.arrayUnion([me])}); },
+        child: Stack(alignment: Alignment.center, children: [
+          AspectRatio(aspectRatio: 4 / 5, child: img == null
+            ? Container(color: Colors.white12)
+            : Image.network(img, fit: BoxFit.cover, width: double.infinity)),
+          if (isVideo) const Icon(Icons.play_circle_fill, color: Colors.white70, size: 70),
+        ])),
+            Row(children: [
+        IconButton(icon: Icon(liked ? Icons.favorite : Icons.favorite_border,
+            color: liked ? Colors.red : Colors.white, size: 28),
+          onPressed: () => doc.reference.update({'likes': liked
+            ? FieldValue.arrayRemove([me]) : FieldValue.arrayUnion([me])})),
+        IconButton(icon: const Icon(Icons.mode_comment_outlined, color: Colors.white, size: 26),
+          onPressed: () => showPostComments(c, doc.id)),
+        IconButton(icon: const Icon(Icons.send_outlined, color: Colors.white, size: 26),
+          onPressed: () => ScaffoldMessenger.of(c).showSnackBar(
+            const SnackBar(content: Text('المشاركة غادي نزيدوها من بعد')))),
+        const Spacer(),
+        IconButton(icon: const Icon(Icons.bookmark_border, color: Colors.white, size: 28),
+          onPressed: () {}),
+      ]),
+      Padding(padding: const EdgeInsets.symmetric(horizontal: 14),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('${likes.length} J\'aime', style: const TextStyle(
+            color: Colors.white, fontWeight: FontWeight.bold)),
+          if ((d['caption'] ?? '').toString().isNotEmpty) Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: RichText(text: TextSpan(children: [
+              TextSpan(text: '${d['username']}  ', style: const TextStyle(
+                color: Colors.white, fontWeight: FontWeight.bold)),
+              TextSpan(text: d['caption'], style: const TextStyle(color: Colors.white)),
+            ]))),
+          Padding(padding: const EdgeInsets.only(top: 4, bottom: 14),
+            child: Text(timeAgo(d['createdAt'] as Timestamp?),
+              style: const TextStyle(color: Colors.white54, fontSize: 12))),
+        ])),
+    ]);
+  }
+}
