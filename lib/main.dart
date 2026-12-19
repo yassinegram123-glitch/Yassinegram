@@ -781,3 +781,56 @@ class PostCard extends StatelessWidget {
     ]);
   }
 }
+void showPostComments(BuildContext c, String postId) {
+  final ctrl = TextEditingController();
+  final me = FirebaseAuth.instance.currentUser!.uid;
+  final ref = FirebaseFirestore.instance.collection('posts').doc(postId).collection('comments');
+  showModalBottomSheet(context: c, isScrollControlled: true,
+    backgroundColor: const Color(0xFF1C1C1C),
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
+    builder: (c) => Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.of(c).viewInsets.bottom),
+      child: SizedBox(height: MediaQuery.of(c).size.height * 0.7,
+        child: Column(children: [
+          const Padding(padding: EdgeInsets.all(14),
+            child: Text('التعليقات', style: TextStyle(color: Colors.white,
+              fontWeight: FontWeight.bold, fontSize: 16))),
+          Expanded(child: StreamBuilder<QuerySnapshot>(
+            stream: ref.orderBy('createdAt').snapshots(),
+            builder: (c, s) {
+              if (!s.hasData) return const Center(
+                child: CircularProgressIndicator(color: Colors.white));
+              if (s.data!.docs.isEmpty) return const Center(child: Text(
+                'ما كاين حتى تعليق، كون أول واحد',
+                style: TextStyle(color: Colors.white54)));
+              return ListView(children: s.data!.docs.map((doc) {
+                final d = doc.data() as Map<String, dynamic>;
+                return ListTile(leading: avatar(d['photo'], 16),
+                  title: Text(d['username'] ?? '', style: const TextStyle(
+                    color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13)),
+                  subtitle: Text(d['text'] ?? '',
+                    style: const TextStyle(color: Colors.white)));
+              }).toList());
+            })),
+          Padding(padding: const EdgeInsets.all(10), child: Row(children: [
+            Expanded(child: TextField(controller: ctrl,
+              style: const TextStyle(color: Colors.white),
+              decoration: const InputDecoration(hintText: 'زيد تعليق...',
+                hintStyle: TextStyle(color: Colors.white54),
+                border: InputBorder.none))),
+            IconButton(icon: const Icon(Icons.send, color: Colors.blue),
+              onPressed: () async {
+                final text = ctrl.text.trim();
+                if (text.isEmpty) return;
+                ctrl.clear();
+                final my = await FirebaseFirestore.instance
+                  .collection('users').doc(me).get();
+                final md = my.data() ?? {};
+                await ref.add({'uid': me, 'username': md['username'] ?? '',
+                  'photo': md['photo'], 'text': text,
+                  'createdAt': FieldValue.serverTimestamp()});
+              }),
+          ])),
+        ]))));
+}
