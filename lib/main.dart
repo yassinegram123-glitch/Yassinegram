@@ -383,3 +383,78 @@ class _PublishPageState extends State<PublishPage> {
         child: Text(msg, textAlign: TextAlign.center, style: const TextStyle(color: Colors.greenAccent, fontSize: 15))),
     ])));
 }
+class LoginPage extends StatefulWidget {
+  const LoginPage({super.key});
+  @override State<LoginPage> createState() => _LoginPageState();
+}
+class _LoginPageState extends State<LoginPage> {
+  final email = TextEditingController(), pass = TextEditingController(),
+      phone = TextEditingController(), code = TextEditingController();
+  bool byPhone = false, isNew = false, loading = false;
+  String? verificationId; String msg = '';
+  Future<void> emailAuth() async {
+    setState(() { loading = true; msg = ''; });
+    try {
+      if (isNew) { await FirebaseAuth.instance.createUserWithEmailAndPassword(email: email.text.trim(), password: pass.text.trim()); }
+      else { await FirebaseAuth.instance.signInWithEmailAndPassword(email: email.text.trim(), password: pass.text.trim()); }
+    } on FirebaseAuthException catch (e) { setState(() => msg = e.message ?? 'وقع مشكل'); }
+    if (mounted) setState(() => loading = false);
+  }
+  Future<void> sendCode() async {
+    setState(() { loading = true; msg = ''; });
+    await FirebaseAuth.instance.verifyPhoneNumber(phoneNumber: phone.text.trim(),
+      verificationCompleted: (cred) async => await FirebaseAuth.instance.signInWithCredential(cred),
+      verificationFailed: (e) { if (mounted) setState(() { loading = false; msg = e.message ?? 'رقم غير صحيح'; }); },
+      codeSent: (id, _) { if (mounted) setState(() { loading = false; verificationId = id; msg = 'صيفطنا ليك كود في SMS'; }); },
+      codeAutoRetrievalTimeout: (id) => verificationId = id);
+  }
+  InputDecoration deco(String label, String hint) => InputDecoration(labelText: label, hintText: hint,
+    labelStyle: const TextStyle(color: Colors.grey), hintStyle: const TextStyle(color: Colors.grey),
+    enabledBorder: const OutlineInputBorder(borderSide: BorderSide(color: Colors.grey)),
+    focusedBorder: const OutlineInputBorder(borderSide: BorderSide(color: Colors.purple)));
+  Widget bigBtn(String text, Color color, VoidCallback? fn) => SizedBox(width: double.infinity, height: 50,
+    child: ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: color), onPressed: fn,
+      child: Text(text, style: const TextStyle(color: Colors.white, fontSize: 18))));
+  @override Widget build(BuildContext c) => Scaffold(backgroundColor: Colors.black,
+    body: SafeArea(child: SingleChildScrollView(padding: const EdgeInsets.all(24), child: Column(children: [
+      const SizedBox(height: 40),
+      const Text('YassineGram', style: TextStyle(color: Colors.white, fontSize: 36, fontWeight: FontWeight.bold)),
+      const SizedBox(height: 30),
+      Row(children: [
+        Expanded(child: ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: byPhone ? Colors.grey[800] : Colors.purple),
+          onPressed: () => setState(() => byPhone = false), child: const Text('الإيميل', style: TextStyle(color: Colors.white)))),
+        const SizedBox(width: 12),
+        Expanded(child: ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: byPhone ? Colors.purple : Colors.grey[800]),
+          onPressed: () => setState(() => byPhone = true), child: const Text('الهاتف', style: TextStyle(color: Colors.white)))),
+      ]),
+      const SizedBox(height: 24),
+      if (!byPhone) ...[
+        TextField(controller: email, keyboardType: TextInputType.emailAddress, style: const TextStyle(color: Colors.white), decoration: deco('الإيميل', 'example@gmail.com')),
+        const SizedBox(height: 16),
+        TextField(controller: pass, obscureText: true, style: const TextStyle(color: Colors.white), decoration: deco('كلمة السر', '6 حروف على الأقل')),
+        const SizedBox(height: 24),
+        bigBtn(isNew ? 'إنشاء حساب' : 'دخول', Colors.purple, loading ? null : emailAuth),
+        TextButton(onPressed: () => setState(() => isNew = !isNew),
+          child: Text(isNew ? 'عندك حساب؟ دخل' : 'ما عندكش حساب؟ صايب واحد', style: const TextStyle(color: Colors.purpleAccent))),
+      ] else ...[
+        TextField(controller: phone, keyboardType: TextInputType.phone, style: const TextStyle(color: Colors.white), decoration: deco('رقم الهاتف', '+2126XXXXXXXX')),
+        const SizedBox(height: 16),
+        bigBtn('صيفط الكود', Colors.purple, loading ? null : sendCode),
+        if (verificationId != null) ...[
+          const SizedBox(height: 16),
+          TextField(controller: code, keyboardType: TextInputType.number, style: const TextStyle(color: Colors.white), decoration: deco('الكود', '123456')),
+          const SizedBox(height: 16),
+          bigBtn('تأكيد الكود', Colors.green, loading ? null : () async {
+            setState(() { loading = true; msg = ''; });
+            try { await FirebaseAuth.instance.signInWithCredential(
+              PhoneAuthProvider.credential(verificationId: verificationId!, smsCode: code.text.trim())); }
+            on FirebaseAuthException catch (e) { setState(() => msg = e.message ?? 'الكود غلط'); }
+            if (mounted) setState(() => loading = false);
+          }),
+        ],
+      ],
+      if (loading) const Padding(padding: EdgeInsets.only(top: 20), child: CircularProgressIndicator(color: Colors.white)),
+      if (msg.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 20),
+        child: Text(msg, textAlign: TextAlign.center, style: const TextStyle(color: Colors.redAccent, fontSize: 15))),
+    ]))));
+}
