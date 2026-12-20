@@ -244,7 +244,8 @@ class PostsGrid extends StatelessWidget {
 class UserProfilePage extends StatelessWidget {
   final String? uid;
 final bool lookingFor;
-  final String username;
+final String username;
+  final String? photo;
   const UserProfilePage({super.key, this.uid, required this.username, this.lookingFor = false});
   @override
   Widget build(BuildContext context) {
