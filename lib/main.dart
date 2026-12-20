@@ -246,7 +246,7 @@ class UserProfilePage extends StatelessWidget {
 final bool lookingFor;
 final String username;
   final String? photo;
-  const UserProfilePage({super.key, this.uid, required this.username, this.lookingFor = false});
+  const UserProfilePage({super.key, this.uid, required this.username, this.lookingFor = false, this.photo});
   @override
   Widget build(BuildContext context) {
     final String? myUid = FirebaseAuth.instance.currentUser?.uid;
