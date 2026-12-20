@@ -12,8 +12,8 @@ workflows:
       - name: Get packages
         script: flutter pub get
       - name: Disable Lint
-        script: |
-         sed -i "s/android {/android { lint { checkReleaseBuilds = false }/" android/app/build.gradle.kts        
+       script: |
+        sed -i '' "s/android {/android { lint { checkReleaseBuilds = false }/" android/app/build.gradle.kts        
       - name: Build APK
         script: flutter build apk --release
     artifacts:
