@@ -675,22 +675,51 @@ class FeedPage extends StatelessWidget {
       actions: [IconButton(icon: const Icon(Icons.favorite_border, color: Colors.white, size: 28),
         onPressed: () => ScaffoldMessenger.of(c).showSnackBar(
           const SnackBar(content: Text('الإشعارات غادي نزيدوها من بعد'))))]),
-    body: StreamBuilder<QuerySnapshot>(
-      stream: FirebaseFirestore.instance.collection('posts')
-        .orderBy('createdAt', descending: true).snapshots(),
+    body: StreamBuilder<DocumentSnapshot>(
+  stream: FirebaseFirestore.instance
+      .collection('users')
+      .doc(FirebaseAuth.instance.currentUser!.uid)
+      .snapshots(),
+  builder: (c, userSnap) {
+    if (userSnap.hasError) return Center(child: Text('Error: ${userSnap.error}'));
+    if (!userSnap.hasData) return const Center(child: CircularProgressIndicator());
+
+    final userData = userSnap.data!.data() as Map<String, dynamic>? ?? {};
+    final following = List<String>.from(userData['following'] ?? []);
+    final me = FirebaseAuth.instance.currentUser!.uid;
+
+    return StreamBuilder<QuerySnapshot>(
+      stream: FirebaseFirestore.instance
+          .collection('posts')
+          .orderBy('createdAt', descending: true)
+          .snapshots(),
       builder: (c, s) {
-             if (s.hasError) return Center(child: Text('${s.error}', style: const TextStyle(color: Colors.red)));
-        if (!s.hasData) return const Center(child: CircularProgressIndicator(color: Colors.white));
-        final docs = s.data!.docs;
+        if (s.hasError) return Center(child: Text('Error: ${s.error}'));
+        if (!s.hasData) return const Center(child: CircularProgressIndicator());
+
+        final docs = s.data!.docs.where((doc) {
+          final d = doc.data() as Map<String, dynamic>;
+          final owner = d['ownerUid'] as String? ?? '';
+          return owner == me || following.contains(owner);
+        }).toList();
+
         return ListView(children: [
           const StoriesRow(),
           const Divider(color: Colors.white24, height: 1),
-          if (docs.isEmpty) const Padding(padding: EdgeInsets.all(40),
-            child: Text('ما كاين حتى منشور دابا، نشر أول واحد من +',
-              textAlign: TextAlign.center, style: TextStyle(color: Colors.white70))),
+          if (docs.isEmpty)
+            const Padding(
+              padding: EdgeInsets.all(24),
+              child: Text('ماكاين حتى منشور دابا، نشر أول واحد من عندك',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Colors.white)),
+            ),
           ...docs.map((d) => PostCard(doc: d)),
         ]);
-      }));
+      },
+    );
+  },
+),
+);
 }
 String timeAgo(Timestamp? t) {
   if (t == null) return '';
