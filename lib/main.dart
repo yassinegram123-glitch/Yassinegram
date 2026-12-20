@@ -864,3 +864,55 @@ void showPostComments(BuildContext c, String postId) {
           ])),
         ]))));
 }
+class UserProfilePage extends StatelessWidget {
+  final String username;
+  const UserProfilePage({super.key, required this.username});
+
+  @override
+  Widget build(BuildContext context) {
+    final myUid = FirebaseAuth.instance.currentUser!.uid;
+    return Scaffold(
+      backgroundColor: Colors.black,
+      appBar: AppBar(backgroundColor: Colors.black, title: Text(username, style: const TextStyle(color: Colors.white))),
+      body: FutureBuilder<QuerySnapshot>(
+        future: FirebaseFirestore.instance.collection('users').where('username', isEqualTo: username).limit(1).get(),
+        builder: (c, snap) {
+          if (!snap.hasData) return const Center(child: CircularProgressIndicator());
+          if (snap.data!.docs.isEmpty) return const Center(child: Text('User not found', style: TextStyle(color: Colors.white)));
+          final doc = snap.data!.docs.first;
+          final data = doc.data() as Map<String, dynamic>;
+          final targetUid = doc.id;
+          final followers = (data['followers'] ?? []) as List;
+          final isFollowing = followers.contains(myUid);
+          final isMe = targetUid == myUid;
+          return Column(
+            children: [
+              const SizedBox(height: 20),
+              CircleAvatar(radius: 45, backgroundImage: (data['photo'] ?? '') != '' ? NetworkImage(data['photo']) : null, child: (data['photo'] ?? '') == '' ? const Icon(Icons.person, size: 45) : null),
+              const SizedBox(height: 10),
+              Text('@$username', style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold)),
+              Text(data['bio'] ?? '', style: const TextStyle(color: Colors.grey)),
+              const SizedBox(height: 12),
+              Text('${followers.length} followers', style: const TextStyle(color: Colors.white)),
+              const SizedBox(height: 12),
+              if (!isMe)
+                ElevatedButton(
+                  onPressed: () async {
+                    if (isFollowing) {
+                      await FirebaseFirestore.instance.collection('users').doc(targetUid).update({'followers': FieldValue.arrayRemove([myUid])});
+                      await FirebaseFirestore.instance.collection('users').doc(myUid).update({'following': FieldValue.arrayRemove([targetUid])});
+                    } else {
+                      await FirebaseFirestore.instance.collection('users').doc(targetUid).update({'followers': FieldValue.arrayUnion([myUid])});
+                      await FirebaseFirestore.instance.collection('users').doc(myUid).update({'following': FieldValue.arrayUnion([targetUid])});
+                    }
+                  },
+                  style: ElevatedButton.styleFrom(backgroundColor: isFollowing ? Colors.grey[800] : Colors.blue),
+                  child: Text(isFollowing ? 'Following' : 'Suivre', style: const TextStyle(color: Colors.white)),
+                ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
