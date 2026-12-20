@@ -927,3 +927,44 @@ class UserProfilePage extends StatelessWidget {
     );
   }
 }
+class _FollowButton extends StatelessWidget {
+  final String username;
+  const _FollowButton({required this.username});
+  @override
+  Widget build(BuildContext context) {
+    final myUid = FirebaseAuth.instance.currentUser!.uid;
+    return FutureBuilder<QuerySnapshot>(
+      future: FirebaseFirestore.instance.collection('users').where('username', isEqualTo: username).limit(1).get(),
+      builder: (c, snap) {
+        if (!snap.hasData || snap.data!.docs.isEmpty) return const SizedBox();
+        final doc = snap.data!.docs.first;
+        final targetUid = doc.id;
+        if (targetUid == myUid) return const SizedBox();
+        return StreamBuilder<DocumentSnapshot>(
+          stream: FirebaseFirestore.instance.collection('users').doc(targetUid).snapshots(),
+          builder: (c2, s2) {
+            if (!s2.hasData) return const SizedBox();
+            final followers = ((s2.data!.data() as Map<String, dynamic>)['followers'] ?? []) as List;
+            final isFollowing = followers.contains(myUid);
+            return GestureDetector(
+              onTap: () async {
+                if (isFollowing) {
+                  await FirebaseFirestore.instance.collection('users').doc(targetUid).update({'followers': FieldValue.arrayRemove([myUid])});
+                  await FirebaseFirestore.instance.collection('users').doc(myUid).update({'following': FieldValue.arrayRemove([targetUid])});
+                } else {
+                  await FirebaseFirestore.instance.collection('users').doc(targetUid).update({'followers': FieldValue.arrayUnion([myUid])});
+                  await FirebaseFirestore.instance.collection('users').doc(myUid).update({'following': FieldValue.arrayUnion([targetUid])});
+                }
+              },
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                decoration: BoxDecoration(color: isFollowing ? Colors.grey[800] : Colors.blue, borderRadius: BorderRadius.circular(20)),
+                child: Text(isFollowing ? 'Following' : 'Suivre', style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.bold)),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+}
