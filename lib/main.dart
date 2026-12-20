@@ -243,6 +243,7 @@ class PostsGrid extends StatelessWidget {
 }
 class UserProfilePage extends StatelessWidget {
   final String? uid;
+final bool lookingFor;
   final String username;
   const UserProfilePage({super.key, this.uid, required this.username, this.lookingFor = false});
   @override
