@@ -242,10 +242,13 @@ class PostsGrid extends StatelessWidget {
     });
 }
 class UserProfilePage extends StatelessWidget {
-  final String uid, username; final String? photo;
-  const UserProfilePage({super.key, required this.uid, required this.username, this.photo});
-  @override Widget build(BuildContext c) {
-    final myUid = FirebaseAuth.instance.currentUser!.uid;
+  final String? uid;
+  final String username;
+  const UserProfilePage({super.key, this.uid, required this.username, this.lookingFor = false});
+  @override
+  Widget build(BuildContext context) {
+    final String? myUid = FirebaseAuth.instance.currentUser?.uid;
+    final uid = this.uid ?? username;
     return Scaffold(backgroundColor: Colors.black,
       appBar: AppBar(backgroundColor: Colors.black, foregroundColor: Colors.white, title: Text('@$username')),
       body: ListView(children: [
