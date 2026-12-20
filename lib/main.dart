@@ -571,6 +571,7 @@ class _VideoReelState extends State<VideoReel> {
             builder: (c, s) => Text('${s.data?.docs.length ?? 0}',
               style: const TextStyle(color: Colors.white))),
         ],
+        _SaveButton(reelId: widget.reel.id),
       ])),
     ]);
   }
@@ -963,6 +964,37 @@ class _FollowButton extends StatelessWidget {
               ),
             );
           },
+        );
+      },
+    );
+  }
+}
+class _SaveButton extends StatelessWidget {
+  final String reelId;
+  const _SaveButton({required this.reelId});
+  @override
+  Widget build(BuildContext context) {
+    final myUid = FirebaseAuth.instance.currentUser!.uid;
+    return StreamBuilder<DocumentSnapshot>(
+      stream: FirebaseFirestore.instance.collection('users').doc(myUid).snapshots(),
+      builder: (c, s) {
+        if (!s.hasData) return const Icon(Icons.bookmark_border, color: Colors.white, size: 30);
+        final data = s.data!.data() as Map<String, dynamic>;
+        final saved = ((data['savedReels'] ?? []) as List).contains(reelId);
+        return Column(
+          children: [
+            IconButton(
+              icon: Icon(saved ? Icons.bookmark : Icons.bookmark_border, color: saved ? Colors.yellow : Colors.white, size: 30),
+              onPressed: () async {
+                if (saved) {
+                  await FirebaseFirestore.instance.collection('users').doc(myUid).update({'savedReels': FieldValue.arrayRemove([reelId])});
+                } else {
+                  await FirebaseFirestore.instance.collection('users').doc(myUid).update({'savedReels': FieldValue.arrayUnion([reelId])});
+                }
+              },
+            ),
+            const Text('Save', style: TextStyle(color: Colors.white, fontSize: 12)),
+          ],
         );
       },
     );
