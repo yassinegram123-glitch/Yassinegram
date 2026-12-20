@@ -528,7 +528,12 @@ class _VideoReelState extends State<VideoReel> {
       if (widget.reel.type == 'video') GestureDetector(onTap: () => setState(() =>
         controller!.value.isPlaying ? controller!.pause() : controller!.play())),
       Positioned(left: 16, bottom: 32, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('@${widget.reel.user}', style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold)),
+        GestureDetector(
+  onTap: () {
+    Navigator.push(context, MaterialPageRoute(builder: (_) => UserProfilePage(username: widget.reel.user)));
+  },
+  child: Text('@${widget.reel.user}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16)),
+),
         const SizedBox(height: 6),
         Text(widget.reel.caption, style: const TextStyle(color: Colors.white, fontSize: 15))])),
       Positioned(right: 16, bottom: 32, child: Column(children: [
