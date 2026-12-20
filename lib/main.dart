@@ -572,6 +572,7 @@ class _VideoReelState extends State<VideoReel> {
               style: const TextStyle(color: Colors.white))),
         ],
         _SaveButton(reelId: widget.reel.id),
+        _ShareButton(reelId: widget.reel.id, videoUrl: widget.reel['videoUrl'] ?? ''),
       ])),
     ]);
   }
