@@ -1001,3 +1001,29 @@ class _SaveButton extends StatelessWidget {
     );
   }
 }
+class _ShareButton extends StatelessWidget {
+  final String reelId;
+  final String videoUrl;
+  const _ShareButton({required this.reelId, required this.videoUrl});
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<DocumentSnapshot>(
+      stream: FirebaseFirestore.instance.collection('reels').doc(reelId).snapshots(),
+      builder: (c, s) {
+        final count = (s.data?.data() as Map<String, dynamic>?)?['shares'] ?? 0;
+        return Column(
+          children: [
+            IconButton(
+              icon: const Icon(Icons.send, color: Colors.white, size: 30),
+              onPressed: () async {
+                await FirebaseFirestore.instance.collection('reels').doc(reelId).update({'shares': FieldValue.increment(1)});
+                await Share.share('شوف هاد الريل 🔥\n$videoUrl');
+              },
+            ),
+            Text('$count', style: const TextStyle(color: Colors.white, fontSize: 12)),
+          ],
+        );
+      },
+    );
+  }
+}
