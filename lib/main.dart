@@ -542,7 +542,7 @@ class _VideoReelState extends State<VideoReel> {
       child: Text('@${widget.reel.user}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16)),
     ),
     const SizedBox(width: 10),
-    _FollowButton(username: widget.reel.user),
+    CircleAvatar(radius: 14, backgroundColor: Colors.white, child: Icon(Icons.add, size: 18, color: Colors.black)),
   ],
 ),
         const SizedBox(height: 6),
@@ -585,7 +585,7 @@ Row(
               style: const TextStyle(color: Colors.white))),
         ],
         _SaveButton(reelId: widget.reel.id),
-        _ShareButton(reelId: widget.reel.id, videoUrl: widget.reel['videoUrl'] ?? ''),
+        _ShareButton(reelId: widget.reel.id, videoUrl: widget.reel.url),
       ])),
     ]);
   }
