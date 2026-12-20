@@ -11,7 +11,7 @@ workflows:
         script: flutter create . --platforms=android
       - name: Get packages
         script: flutter pub get
-     - name: Disable Lint
+      - name: Disable Lint
       script: |
         python3 -c "import pathlib; p=pathlib.Path('android/app/build.gradle.kts'); t=p.read_text(); t=t.replace('android {', 'android {\n    lint { checkReleaseBuilds = false }', 1); p.write_text(t)"
       - name: Build APK
