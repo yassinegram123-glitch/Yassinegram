@@ -542,6 +542,14 @@ class _VideoReelState extends State<VideoReel> {
 ),
         const SizedBox(height: 6),
         Text(widget.reel.caption, style: const TextStyle(color: Colors.white, fontSize: 15))])),
+      const SizedBox(height: 6),
+Row(
+  children: [
+    const Icon(Icons.music_note, color: Colors.white, size: 16),
+    const SizedBox(width: 4),
+    Text(widget.reel['musicName'] ?? 'Original audio', style: const TextStyle(color: Colors.white, fontSize: 13)),
+  ],
+),
       Positioned(right: 16, bottom: 32, child: Column(children: [
         if (widget.reel.id.isEmpty) ...[
           const Icon(Icons.favorite_border, color: Colors.white, size: 36),
