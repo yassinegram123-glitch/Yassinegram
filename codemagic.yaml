@@ -12,7 +12,8 @@ workflows:
       - name: Get packages
         script: flutter pub get
       - name: Disable Lint
-            script: python3 -c "import pathlib; p=pathlib.Path('android/app/build.gradle.kts'); t=p.read_text(); t=t.replace('android {', 'android { lint { checkReleaseBuilds = false }', 1); p.write_text(t)"
+        script: |
+         sed -i "s/android {/android { lint { checkReleaseBuilds = false }/" android/app/build.gradle.kts        
       - name: Build APK
         script: flutter build apk --release
     artifacts:
